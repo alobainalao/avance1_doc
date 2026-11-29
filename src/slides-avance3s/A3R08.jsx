@@ -6,33 +6,12 @@ import { Notas } from '../slides-avance3/version.jsx';
 import { BLOQUE } from './optimoBloque.js';
 
 // Costo del gradiente (versión simplificada). Revisión del 28-nov-2026: solo la comparación de costo, sin la gráfica de
-// sensibilidades; cada procedimiento con su ecuación, su conteo y una tira de resoluciones de EDP para que la diferencia se
-// vea de un vistazo. Conteo según fenicsx/adjoint.py: diferencias hacia adelante, 73 resoluciones del estado además de
+// sensibilidades; cada procedimiento con su ecuación y su conteo (sin tiras ni botones, pedido del usuario). Conteo según fenicsx/adjoint.py: diferencias hacia adelante, 73 resoluciones del estado además de
 // Ĵ(u) (146 centradas; no están en el optimizador, solo en las pruebas); adjunto, estado + adjunto = 2 por punto evaluado
 // desde la caché del directo (27-nov-2026; antes el gradiente volvía a resolver el estado y eran 3).
 const NQ = BLOQUE.Q.length, NU = NQ + 1;
 const eqFD = String.raw`\frac{\partial\hat J}{\partial u_i}\approx\frac{\hat J(u+\delta\,e_i)-\hat J(u)}{\delta},\qquad i=1,\dots,${NU}`;
 const eqAdj = String.raw`\nabla\hat J(u)=\frac{\partial J}{\partial u}+\Big(\frac{\partial R}{\partial u}\Big)^{\!\top}\psi,\qquad \Big(\frac{\partial R}{\partial y}\Big)^{\!\top}\psi=-\frac{\partial J}{\partial y}`;
-
-// Tira de resoluciones de EDP: un cuadrado por resolución (73 del estado, o estado + adjunto).
-function Tira({ n, color, etiquetas }) {
-    const W = 600, cols = Math.min(n, 37), filas = Math.ceil(n / cols), w = Math.min(44, (W - 2 * (cols - 1)) / cols), g = n > 2 ? 2 : 24;
-    const ancho = n > 2 ? w : 150, alto = n > 2 ? w : 54;
-    return (
-        <svg viewBox={`0 0 ${W} ${filas * (alto + g) + 20}`} style={{ width: '100%', display: 'block' }}>
-            {Array.from({ length: n }, (_, k) => {
-                const x = (k % cols) * (ancho + g), y = Math.floor(k / cols) * (alto + g);
-                return (
-                    <g key={k}>
-                        <rect x={x} y={y} width={ancho} height={alto} rx={n > 2 ? 2 : 5} fill={color} fillOpacity={k % 2 ? 0.75 : 0.9} />
-                        {etiquetas && <text x={x + ancho / 2} y={y + alto / 2 + 6} textAnchor="middle"
-                                            style={{ fontFamily: 'var(--a3-sans)', fontSize: 18, fill: '#FFFFFF', fontWeight: 600 }}>{etiquetas[k]}</text>}
-                    </g>
-                );
-            })}
-        </svg>
-    );
-}
 
 const Bloque = ({ color, titulo, children }) => (
     <div style={{ flex: 1, minWidth: 0, borderLeft: `5px solid ${color}`, padding: '6px 0 6px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -58,13 +37,11 @@ export default function A3R08({ theme = 'dark' }) {
                 <Bloque color="var(--a3-pluma)" titulo="Diferencias finitas">
                     <Eq math={eqFD} compacta />
                     <Paso>{NU} componentes del control → {NU} perturbaciones → {NU} resoluciones del estado</Paso>
-                    <Tira n={NU} color="var(--a3-pluma)" />
                     <Cifra n={NU} color="var(--a3-pluma)" texto={<>simulaciones por gradiente<span className="a3-completa">, además de <InlineMath math="\hat J(u)" />; {2 * NU} centradas</span></>} />
                 </Bloque>
                 <Bloque color="var(--a3-valido)" titulo="Método adjunto">
                     <Eq math={eqAdj} compacta />
                     <Paso>un problema de estado (adelante) → un problema adjunto (atrás) → las {NU} derivadas a la vez</Paso>
-                    <Tira n={2} color="var(--a3-valido)" etiquetas={['estado', 'adjunto']} />
                     <Cifra n="2" color="var(--a3-valido)" texto={<>resoluciones por gradiente<span className="a3-completa"> (así lo hace la implementación: el estado se guarda y el adjunto lo reutiliza)</span></>} />
                 </Bloque>
             </div>

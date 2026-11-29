@@ -57,9 +57,9 @@ export default function A3R07({ theme = 'dark' }) {
                        barra={<BarraContinua escala={A.H.escala} paleta="H" unidad="m" />}>
                     <Cuadro {...comun} campo={A.H} paleta="H" />
                 </Panel>
-                <Panel titulo={<>Flujo subterráneo: velocidad de Darcy <InlineMath math="|\mathbf u|" /> [m/día]</>}
+                <Panel titulo={<>Velocidad de Darcy: <InlineMath math="|\mathbf u|" /> [m/día] y dirección de <InlineMath math="\mathbf u" /></>}
                        barra={<BarraContinua escala={A.U.escala} paleta="U" unidad="m/día" />}>
-                    <Cuadro {...comun} campo={A.U} paleta="U" />
+                    <Cuadro {...comun} campo={A.U} paleta="U" flechas={A.flechas} />
                 </Panel>
                 <Panel titulo={<>Contaminante móvil <InlineMath math="C_m" /> [mg/L de nitrato]</>}
                        barra={<BarraContinua escala={A.C.escala} paleta="C" unidad="mg/L" />}>
@@ -91,6 +91,10 @@ export default function A3R07({ theme = 'dark' }) {
                     Un solo reloj recorre los 30 días en {Math.round(720 / HPS)} s; en cada instante el lienzo interpola linealmente, en esa escala, entre los dos
                     cuadros guardados que lo encierran, sin extrapolar. Los cuatro paneles leen el mismo reloj: muestran el mismo instante físico, y el
                     cursor del pozo marca ese instante sobre la serie de los 72 pasos. Clic en ❚❚ para detener; el deslizador lleva a cualquier instante.
+                    Paletas de la investigación (turbo para <InlineMath math="h" /> y <InlineMath math="|\mathbf u|" />, gris en cero e inferno invertida para{' '}
+                    <InlineMath math="C_m" />) y, sobre <InlineMath math="|\mathbf u|" />, las flechas de dirección de los videos: rejilla de 40 × 13 puntos,
+                    largo fijo (solo la dirección de <InlineMath math="\mathbf u=-K_z(\alpha^2\partial_xh,\partial_zh)" />, con α = 2), interpoladas entre
+                    los cuadros guardados con el mismo reloj.
                 </p>
                 <p>
                     La concentración en el pozo es <InlineMath math="\int\delta_pC_m\,d\Omega" />, con el mismo núcleo gaussiano (masa 1) del término de calidad

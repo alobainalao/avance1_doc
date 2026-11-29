@@ -9,7 +9,7 @@ import { useRelojCampos, Cuadro, BarraContinua, Controles } from './animacion.js
 // Los cinco adjuntos del modelo MRMT por bloques (versión simplificada). Revisión del 28-nov-2026: cinco animaciones
 // continuas y sincronizadas con un solo reloj (animacion.jsx) que corre hacia atrás, como el adjunto: ψ_h, −ψ_C y −ψ_im,r
 // (r = 1, 2, 3) en el control inicial de la optimización, de t = T = 30 días a t = 0. Cada campo entre su máximo |ψ| en
-// todos los cuadros (adimensional; escala logarítmica simétrica, |ψ| < 1 % del máximo transparente): la forma, no la
+// todos los cuadros (adimensional; escala logarítmica simétrica, |ψ| < 1 % del máximo en el color central; paleta turbo de la investigación): la forma, no la
 // magnitud. Datos: ANIM.inicial (exportar_simplificada.py campos inicial … --adjunto; ψ_C y ψ_im en P2 interpolados a P1,
 // ψ_im del vector dual con _campo_desde_dual).
 const A = ANIM.inicial, D = CAMPOS.inicial;
@@ -59,7 +59,7 @@ export default function A3R10({ theme = 'dark' }) {
                 <BarraContinua escala={A.psiH.escala} paleta="adj" unidad="ψ / máx |ψ|" ancho={420} normalizada />
                 <p style={{ margin: 0, fontSize: 'var(--a3-fs-nota)', fontFamily: 'var(--a3-sans)', color: 'var(--sl-muted)', flex: 1 }}>
                     Control inicial de la optimización; cada campo normalizado por su máximo en todos los cuadros (escala logarítmica simétrica, |ψ| &lt; 1 % del
-                    máximo en blanco). Los cinco paneles muestran el mismo instante.
+                    máximo en el color central). Los cinco paneles muestran el mismo instante.
                 </p>
             </div>
             <Notas titulo="Cómo leer los adjuntos">

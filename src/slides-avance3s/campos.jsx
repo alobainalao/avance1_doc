@@ -1,10 +1,10 @@
 import React from 'react';
 import { POLIGONO, POZO, FUENTE, X, Z } from '../slides-avance3/escena.jsx';
+import { TURBO, INFERNO } from './paletasInvestigacion.js';
 
 // Campos del modelo por bloques dibujados en SVG nativo: bandas de nivel ya calculadas (camposBloque.js,
 // codigo/scripts/exportar_simplificada_js.py) en las coordenadas de escena.jsx (dominio en [0, 1000] × [0, 296]), con su
-// barra de colores. Paletas fijas en hex (iguales en los dos temas); la banda central de los adjuntos (|ψ| < 1 % del
-// máximo) queda transparente.
+// barra de colores. Paletas de la investigación en hex (iguales en los dos temas).
 const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mezcla = (a, b, t) => {
     const [p, q] = [hex(a), hex(b)];
@@ -14,22 +14,14 @@ const escala = (cs, t) => {
     const k = Math.min(cs.length - 2, Math.floor(t * (cs.length - 1)));
     return mezcla(cs[k], cs[k + 1], t * (cs.length - 1) - k);
 };
-export const PALETAS = {
-    H: ['#EAF4F7', '#9CCFDB', '#3C93AE', '#0B4F6C'],
-    U: ['#FFF6C9', '#A9DDB7', '#41B6C4', '#225EA8', '#1A2A6C'],
-    C: ['#FDEBDD', '#F9B98F', '#E8743B', '#B4400F', '#6B1F04'],
-};
-const DIV_NEG = ['#2166AC', '#D1E5F0'], DIV_POS = ['#FDDBC7', '#B2182B'];
+// paletas de la investigación (codigo/view/plot.py:get_colormaps; paletasInvestigacion.js): turbo para h, |u| y adjuntos,
+// gris en cero e inferno invertida para C
+export const PALETAS = { H: TURBO, U: TURBO, C: INFERNO, adj: TURBO };
 
 // color de la banda k de n (sequencial) o de la banda k con niveles simétricos (divergente)
 export function colores(paleta, niveles) {
     const n = niveles.length - 1;
-    if (paleta !== 'adj') return Array.from({ length: n }, (_, k) => escala(PALETAS[paleta], n > 1 ? k / (n - 1) : 0));
-    const c = niveles.findIndex((v, k) => v < 0 && niveles[k + 1] > 0);   // banda central; c negativas y n − c − 1 positivas
-    return Array.from({ length: n }, (_, k) => {
-        if (k === c) return null;
-        return k < c ? mezcla(DIV_NEG[0], DIV_NEG[1], k / Math.max(1, c - 1)) : mezcla(DIV_POS[0], DIV_POS[1], (k - c - 1) / Math.max(1, n - c - 2));
-    });
+    return Array.from({ length: n }, (_, k) => escala(PALETAS[paleta], n > 1 ? k / (n - 1) : 0));
 }
 
 export function Campo({ bandas, niveles, paleta, id, pozo = true, zp, alto }) {

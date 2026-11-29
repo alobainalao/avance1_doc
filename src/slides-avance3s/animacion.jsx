@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { POLIGONO, POZO, FUENTE, X, Z } from '../slides-avance3/escena.jsx';
 import { reducida } from '../slides-avance3/anim.js';
-import { PALETAS } from './campos.jsx';
+import { TURBO, INFERNO } from './paletasInvestigacion.js';
 
 // Animación continua y sincronizada de los campos (láminas de campos y de adjuntos, 28-nov-2026). Los datos son el ráster
 // de TODOS los cuadros guardados por la simulación (animBloque.js: codigo/scripts/exportar_simplificada_js.py, un cuadro
@@ -9,7 +9,8 @@ import { PALETAS } from './campos.jsx';
 // marca el instante físico t [h]; cada lienzo dibuja el cuadro de ese t interpolando linealmente, en la escala del campo,
 // entre los dos cuadros guardados que lo encierran (nunca extrapola: antes del primero y después del último se queda en
 // ellos). Así los paneles muestran el mismo instante, con la misma referencia temporal, y los controles son comunes.
-// Paletas: las de campos.jsx (las de la investigación), aquí como gradiente continuo.
+// Paletas: las de la investigación (codigo/view/plot.py:get_colormaps, paletasInvestigacion.js): turbo para h, |u| y los
+// adjuntos; gris en cero e inferno invertida para C. Las mismas de las figuras y los videos de bfr y fenicsx.
 
 // Compresión por tramos (valor, largo) en base64 → Uint8Array(n); 0 = fuera del dominio.
 export function decodificar(b64, n) {
@@ -24,20 +25,13 @@ export function decodificar(b64, n) {
 }
 
 const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const mezclaRGB = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-const DIV_NEG = ['#2166AC', '#D1E5F0'], DIV_POS = ['#FDDBC7', '#B2182B'];
+const TABLAS = { H: TURBO, U: TURBO, adj: TURBO, C: INFERNO };
 
-// color (r, g, b, a) del índice 0…255 en la paleta: secuencial (1 → primer color, 255 → último) o divergente «adj»
-// (1 → azul fuerte, 127 → azul claro, 128 → transparente, 129 → rojo claro, 255 → rojo fuerte); 0 → transparente.
+// color (r, g, b, a) del índice 0…255: 0 → transparente (fuera del dominio); 1 … 255 → color 1 … 255 de la paleta de la
+// investigación (en «adj» la escala es simétrica: 1 → −máx, 128 → 0, 255 → +máx).
 export function colorIndice(paleta, i) {
     if (i === 0) return [0, 0, 0, 0];
-    if (paleta === 'adj') {
-        if (i === 128) return [0, 0, 0, 0];
-        if (i < 128) return [...mezclaRGB(hex(DIV_NEG[0]), hex(DIV_NEG[1]), (i - 1) / 126), 255];
-        return [...mezclaRGB(hex(DIV_POS[0]), hex(DIV_POS[1]), (i - 129) / 126), 255];
-    }
-    const cs = PALETAS[paleta].map(hex), u = (i - 1) / 254 * (cs.length - 1), k = Math.min(cs.length - 2, Math.floor(u));
-    return [...mezclaRGB(cs[k], cs[k + 1], u - k), 255];
+    return [...hex(TABLAS[paleta][i - 1]), 255];
 }
 const LUTS = {};
 function lut(paleta) {
@@ -103,8 +97,34 @@ export function useTiempo(reloj, hz = 12) {
 // Cuadro: lienzo nx × ny con el campo en el instante del reloj, bajo el contorno del dominio, el pozo y la fuente (SVG).
 // Interpola linealmente, en la escala cuantizada del campo, entre los dos cuadros guardados que encierran t.
 const RECORTE = POLIGONO.split(' ').map(p => p.split(',').map(Number)).map(([x, y]) => `${(x / 10).toFixed(2)}% ${(y / 2.96).toFixed(2)}%`).join(', ');
-export function Cuadro({ reloj, campo, t_h, nx, ny, paleta, zp, suavizado = true }) {
-    const lienzo = useRef(null), cache = useRef({});
+// Con `flechas` (ANIM.*.flechas, exportar_simplificada_js.py:flechas_js) dibuja encima la dirección de la velocidad como en los
+// videos de la investigación (experimentos/animar.py): flechas negras de largo fijo, 1/50 del ancho (quiver scale = 50), cuerpo
+// de 0.0015 del ancho, cabeza de 4 × 4 cuerpos y opacidad 0.7, en la rejilla 40 × 13; la dirección se interpola entre los dos
+// cuadros guardados (suma ponderada de los vectores unitarios).
+const QF = 2;                                      // resolución del lienzo de flechas: 2 píxeles por unidad de escena
+function dibujarFlechas(ctx, fl, angA, angB, w) {
+    const L = 1000 / 50, cw = 0.0015 * 1000, hw = 4 * cw, hl = 4 * cw;
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    for (let i = 0; i < fl.x.length; i++) {
+        const a = angA[i] / 256 * 2 * Math.PI, b = angB[i] / 256 * 2 * Math.PI;
+        const ux = (1 - w) * Math.cos(a) + w * Math.cos(b), uy = (1 - w) * Math.sin(a) + w * Math.sin(b);
+        const n = Math.hypot(ux, uy);
+        if (n < 1e-9) continue;
+        const c = ux / n, s = uy / n, x0 = (fl.x[i] + 4) * QF, y0 = (fl.z[i] + 4) * QF;
+        const P = (u, v) => [x0 + QF * (u * c - v * s), y0 + QF * (u * s + v * c)];
+        ctx.beginPath();
+        [[0, -cw / 2], [L - hl, -cw / 2], [L - hl, -hw / 2], [L, 0], [L - hl, hw / 2], [L - hl, cw / 2], [0, cw / 2]]
+            .forEach(([u, v], k) => { const [X, Y] = P(u, v); k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+        ctx.closePath();
+        ctx.fill();
+    }
+}
+const angulos = (b64) => Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+
+const RECORTE_F = POLIGONO.split(' ').map(p => p.split(',').map(Number)).map(([x, y]) => `${(100 * (x + 4) / 1008).toFixed(2)}% ${(100 * (y + 4) / 304).toFixed(2)}%`).join(', ');
+export function Cuadro({ reloj, campo, t_h, nx, ny, paleta, zp, suavizado = true, flechas }) {
+    const lienzo = useRef(null), lienzoF = useRef(null), cache = useRef({}), cacheF = useRef({});
     const tabla = useMemo(() => lut(paleta), [paleta]);
     useEffect(() => {
         const ctx = lienzo.current.getContext('2d'), n = nx * ny, img = ctx.createImageData(nx, ny), px = img.data;
@@ -120,23 +140,32 @@ export function Cuadro({ reloj, campo, t_h, nx, ny, paleta, zp, suavizado = true
                 px.set(tabla.subarray(4 * v, 4 * v + 4), 4 * i);
             }
             ctx.putImageData(img, 0, 0);
+            if (flechas && lienzoF.current) {
+                const ang = j => cacheF.current[j] || (cacheF.current[j] = angulos(flechas.cuadros[j]));
+                dibujarFlechas(lienzoF.current.getContext('2d'), flechas, ang(k), ang(Math.min(k + 1, t_h.length - 1)), w);
+            }
         };
         return reloj.suscribir(dibujar);
-    }, [reloj, campo, t_h, nx, ny, tabla]);
+    }, [reloj, campo, t_h, nx, ny, tabla, flechas]);
     return (
         <div style={{ position: 'relative', width: '100%', aspectRatio: '1008 / 304' }}>
             <canvas ref={lienzo} width={nx} height={ny}
                     style={{ position: 'absolute', left: `${100 * 4 / 1008}%`, top: `${100 * 4 / 304}%`, width: `${100 * 1000 / 1008}%`,
                              height: `${100 * 296 / 304}%`, clipPath: `polygon(${RECORTE})`, imageRendering: suavizado ? 'auto' : 'pixelated' }} />
+            {flechas && <canvas ref={lienzoF} width={1008 * QF} height={304 * QF}
+                                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', clipPath: `polygon(${RECORTE_F})` }} />}
             <svg viewBox="-4 -4 1008 304" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} preserveAspectRatio="xMidYMid meet">
                 <polygon points={POLIGONO} fill="none" stroke="var(--sl-text)" strokeWidth="1.4" />
+                {/* pozo y fuente en blanco con borde negro: se ven sobre cualquier color de turbo o inferno y en los dos temas */}
                 {zp !== undefined && (
                     <g>
-                        <line x1={X(POZO.x)} y1={0} x2={X(POZO.x)} y2={Z(zp)} stroke="var(--sl-text)" strokeWidth="2.2" />
-                        <circle cx={X(POZO.x)} cy={Z(zp)} r="5" fill="var(--sl-text)" />
+                        <line x1={X(POZO.x)} y1={0} x2={X(POZO.x)} y2={Z(zp)} stroke="#000" strokeWidth="4.4" />
+                        <line x1={X(POZO.x)} y1={0} x2={X(POZO.x)} y2={Z(zp)} stroke="#fff" strokeWidth="2" />
+                        <circle cx={X(POZO.x)} cy={Z(zp)} r="5.5" fill="#fff" stroke="#000" strokeWidth="1.6" />
                     </g>
                 )}
-                <circle cx={X(FUENTE.x)} cy={Z(FUENTE.z)} r="4" fill="none" stroke="var(--sl-text)" strokeWidth="1.5" />
+                <circle cx={X(FUENTE.x)} cy={Z(FUENTE.z)} r="4.5" fill="none" stroke="#000" strokeWidth="3.4" />
+                <circle cx={X(FUENTE.x)} cy={Z(FUENTE.z)} r="4.5" fill="none" stroke="#fff" strokeWidth="1.5" />
             </svg>
         </div>
     );

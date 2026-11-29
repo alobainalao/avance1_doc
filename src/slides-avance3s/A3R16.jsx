@@ -6,14 +6,14 @@ import { useProgreso, tramo } from '../slides-avance3/anim.js';
 import { Notas } from '../slides-avance3/version.jsx';
 import { OPT } from '../slides-avance3/optimoNitrato.js';
 
-// Demanda, bomba y tanque, versión simplificada (copia de slides-avance3/A3D06.jsx; revisión del 28-nov-2026: cada eje
-// vertical nombra su magnitud y su unidad, y los perfiles diarios se dibujan como el volumen consumido en cada hora [m³],
-// no como un caudal ni como un acumulado). Datos: funtions/water_supply.py; optimoNitrato.js: perfiles y demanda_real.
-// Arriba: el volumen por hora de los dos perfiles del modelo, ∫_k^{k+1} f(τ) dτ · D/24 (trapecio exacto de la interpolación
-// lineal entre horas): doméstico (dos máximos) y riego (uno), con la disponibilidad de la bomba a(τ) [–]; detrás del
-// doméstico, un consumo medido (Tzatchkov y Alcocer-Yamanaka, 2016, fig. 15) escalado al mismo volumen diario. Abajo: 30
-// días del volumen por paso de 10 h [m³], demanda d_n (promedio del perfil en cada paso, profile_step_mean) y bombeo más
-// barato que la cubre (solución exacta del caso sin nitrato, experimentos/validacion_esperada.py), y el tanque S(t) [m³].
+// Demanda, bomba y tanque, versión simplificada (copia de slides-avance3/A3D06.jsx; revisión del 28-nov-2026: las mismas
+// curvas de la original, con cada eje vertical rotulado con su magnitud y su unidad y sin el consumo diario en los títulos).
+// Datos: funtions/water_supply.py; optimoNitrato.js: perfiles y demanda_real. Arriba: el volumen consumido por hora en cada
+// instante del día (factor horario × consumo diario / 24, m³/h; no acumulado): doméstico (dos máximos) y riego (uno), con la
+// disponibilidad de la bomba a(τ) [–]; detrás del doméstico, un consumo medido (Tzatchkov y Alcocer-Yamanaka, 2016, fig. 15)
+// escalado al mismo volumen diario. Abajo: 30 días del volumen por paso de 10 h [m³], demanda d_n (promedio del perfil en
+// cada paso, profile_step_mean) y bombeo más barato que la cubre (solución exacta del caso sin nitrato,
+// experimentos/validacion_esperada.py), y el tanque S(t) [m³].
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', TINTA = 'var(--a3-estrato)', VALIDO = 'var(--a3-valido)',
       RIEGO = 'var(--a3-riego)', TEXTO = 'var(--sl-text)', MUDO = 'var(--sl-muted)';
 const P = OPT.perfiles, R = OPT.demanda_real;
@@ -31,10 +31,7 @@ const tijPicos = [TIJ.indexOf(Math.max(...TIJ.slice(0, 12))), 12 + TIJ.slice(12)
 
 // interpolación lineal circular de una tabla horaria (como _hour_factor de water_supply.py)
 const fh = (arr, h) => { const x = ((h % 24) + 24) % 24, i = Math.floor(x), w = x - i; return arr[i] * (1 - w) + arr[(i + 1) % 24] * w; };
-const dom = h => fh(P.domestico, h) * P.D_dom / 24;                                              // m³/h (para los máximos)
-// volumen consumido en la hora [k, k+1) [m³]: integral exacta de la interpolación lineal (trapecio)
-const volHora = (arr, D) => Array.from({ length: 24 }, (_, k) => (arr[k] + arr[(k + 1) % 24]) / 2 * D / 24);
-const VDOM = volHora(P.domestico, P.D_dom), VRIEGO = volHora(P.riego, P.D_agri);
+const dom = h => fh(P.domestico, h) * P.D_dom / 24, riego = h => fh(P.riego, h) * P.D_agri / 24;   // m³/h
 const maxLocales = arr => arr.map((v, i) => (v > arr[(i + 23) % 24] && v >= arr[(i + 1) % 24] ? i : -1)).filter(i => i >= 0);
 const domPicos = maxLocales(P.domestico);                                                 // 7 h y 18 h
 const domMin = P.domestico.indexOf(Math.min(...P.domestico));
@@ -60,29 +57,36 @@ function Panel({ x0, x1, vmax, marcas, titulo, color, ylab, horas = [0, 6, 12, 1
     );
 }
 
-// Los tres perfiles diarios; el doméstico con la medición detrás (barras).
+// Los tres perfiles diarios; el doméstico con la medición detrás (barras). Curvas de la original (A3D06).
 function Perfiles({ p }) {
+    const linea = (f, sx, sy) => HORAS.map(h => `${sx(h)},${sy(f(h))}`).join(' ');
+    const area = (f, sx, sy) => `${sx(0)},${sy(0)} ${linea(f, sx, sy)} ${sx(24)},${sy(0)}`;
     return (
         <svg viewBox="0 0 1300 286" style={{ width: '100%' }}>
-            <Panel x0={70} x1={612} vmax={70} marcas={[0, 20, 40, 60]} color={AGUA} titulo="Doméstico: volumen en cada hora" ylab="volumen [m³]">
+            <Panel x0={70} x1={612} vmax={70} marcas={[0, 20, 40, 60]} color={AGUA} titulo="Doméstico: volumen consumido por hora" ylab="volumen [m³/h]">
                 {(sx, sy) => <>
-                    {/* medición: escalón fino detrás de las barras del modelo, con la hora de sus dos máximos al pie */}
+                    {/* medición: las dos barras de los máximos más marcadas, con su hora al pie (arriba van las del modelo) */}
                     <g opacity={tramo(p, 0.12, 0.32)}>
-                        <polyline points={TIJ.map((_, k) => `${sx(k)},${sy(tij(k))} ${sx(k + 1)},${sy(tij(k))}`).join(' ')} fill="none" stroke={TEXTO} strokeWidth="1.6" strokeOpacity="0.55" />
-                        {tijPicos.map(k => <text key={k} x={sx(k + 0.5)} y={sy(0) - 8} textAnchor="middle"
+                        {TIJ.map((_, k) => <rect key={k} x={sx(k) + 1.5} width={sx(1) - sx(0) - 3} y={sy(tij(k))} height={sy(0) - sy(tij(k))}
+                                                 fill={TEXTO} opacity={tijPicos.includes(k) ? 0.28 : 0.13} />)}
+                        {tijPicos.map(k => <text key={k} x={sx(k + 0.5)} y={sy(0) - 10} textAnchor="middle"
                                                  style={{ ...eje, ...halo, fill: TEXTO, fontStyle: 'italic' }}>{k}–{k + 1} h</text>)}
                     </g>
                     <g opacity={tramo(p, 0.02, 0.22)}>
-                        {VDOM.map((v, k) => <rect key={k} x={sx(k) + 2} width={sx(1) - sx(0) - 4} y={sy(v)} height={sy(0) - sy(v)} fill={AGUA} fillOpacity="0.55" />)}
-                        {domPicos.map(h => <text key={h} x={sx(h + 0.5)} y={sy(VDOM[h]) - 10} textAnchor="middle"
-                                                 style={{ ...eje, ...halo, fill: AGUA, fontWeight: 600 }}>{h}–{h + 1} h</text>)}
+                        <polygon points={area(dom, sx, sy)} fill={AGUA} fillOpacity="0.22" />
+                        <polyline points={linea(dom, sx, sy)} fill="none" stroke={AGUA} strokeWidth="3" />
+                        {domPicos.map(h => <g key={h}>
+                            <circle cx={sx(h)} cy={sy(dom(h))} r="5" fill={AGUA} />
+                            <text x={sx(h)} y={sy(dom(h)) - 12} textAnchor="middle"
+                                  style={{ ...eje, ...halo, fill: AGUA, fontWeight: 600 }}>{h} h</text></g>)}
                     </g>
                 </>}
             </Panel>
-            <Panel x0={724} x1={1030} vmax={25} marcas={[0, 10, 20]} color={RIEGO} titulo="Riego: volumen en cada hora" ylab="volumen [m³]">
+            <Panel x0={724} x1={1030} vmax={25} marcas={[0, 10, 20]} color={RIEGO} titulo="Riego: volumen consumido por hora" ylab="volumen [m³/h]">
                 {(sx, sy) => <g opacity={tramo(p, 0.2, 0.4)}>
-                    {VRIEGO.map((v, k) => <rect key={k} x={sx(k) + 2} width={sx(1) - sx(0) - 4} y={sy(v)} height={sy(0) - sy(v)} fill={RIEGO} fillOpacity="0.6" />)}
-                    <text x={sx((rPico[0] + rPico[rPico.length - 1] + 1) / 2)} y={sy(Math.max(...VRIEGO)) - 10} textAnchor="middle"
+                    <polygon points={area(riego, sx, sy)} fill={RIEGO} fillOpacity="0.25" />
+                    <polyline points={linea(riego, sx, sy)} fill="none" stroke={RIEGO} strokeWidth="3" />
+                    <text x={sx((rPico[0] + rPico[rPico.length - 1]) / 2)} y={sy(rMax * P.D_agri / 24) - 10} textAnchor="middle"
                           style={{ ...eje, ...halo, fill: RIEGO, fontWeight: 600 }}>{rango(rPico)} h</text>
                 </g>}
             </Panel>
@@ -105,8 +109,6 @@ function Mes({ p }) {
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%' }}>
             <defs><clipPath id="a3d06-mes"><rect x="0" y="0" width={L + corte * w + 1} height={H} /><rect x={2 * L + gap + w} y="0" width={corte * w + 1} height={H} /></clipPath></defs>
             <text x={L} y={14} style={{ ...eje, fill: TEXTO }}>volumen en el paso de 10 h [m³]</text>
-            <text x={14} y={(T + y1(0)) / 2} textAnchor="middle" transform={`rotate(-90 14 ${(T + y1(0)) / 2})`} style={{ ...eje, fill: TEXTO }}>volumen [m³]</text>
-            <text x={2 * L + gap + w - 42} y={(T + y1(0)) / 2} textAnchor="middle" transform={`rotate(-90 ${2 * L + gap + w - 42} ${(T + y1(0)) / 2})`} style={{ ...eje, fill: TEXTO }}>volumen [m³]</text>
             {[0, 300, 600].map(v => <g key={v}><line x1={L} x2={L + w} y1={y1(v)} y2={y1(v)} stroke={TINTA} strokeOpacity="0.18" />
                 <text x={L - 8} y={y1(v) + 5} textAnchor="end" style={eje}>{v}</text></g>)}
             <text x={2 * L + gap + w} y={14} style={{ ...eje, fill: TEXTO }}>tanque: volumen almacenado <tspan fontStyle="italic">S</tspan>(t) [m³]</text>
@@ -146,10 +148,10 @@ export default function A3R16({ theme = 'dark' }) {
     return (
         <SlideLayout title="Demanda, bomba y tanque" theme={theme} justify="flex-start">
             <div onClick={repetir} title="clic para repetir" style={{ cursor: 'pointer' }}>
-                <p style={tit}>Consumo a lo largo del día en el modelo: volumen de cada hora</p>
+                <p style={tit}>Consumo a lo largo del día en el modelo</p>
                 <Perfiles p={p} />
                 <p style={ley}>
-                    <Mu c={TEXTO} linea={2} />escalón: consumo medido en un sector de Tijuana (123 casas)
+                    <Mu c={TEXTO} o={0.25} />barras: consumo medido en un sector de Tijuana (123 casas)
                     <span className="a3-completa">, un día, llevado al mismo volumen diario</span>{' '}
                     <Cita k="tzatchkov2016variacion" />.{'   '}
                     <span className="a3-completa">Riego de día, con un solo máximo, como la evapotranspiración <Cita k="allen1998crop" p="cap. 4" />.</span>
@@ -177,10 +179,8 @@ export default function A3R16({ theme = 'dark' }) {
                 <p>Dos tablas de 24 factores horarios, <InlineMath math="f_{\rm dom}" /> y <InlineMath math="f_{\rm agri}" />, adimensionales y de
                     media 1, con interpolación lineal entre horas (<code>water_supply.py</code>). El caudal de consumo es{' '}
                     <InlineMath math="f(\tau)\,D/24" /> [m³/h], con <InlineMath math={`D_{\\rm dom}=${P.D_dom}`} /> y{' '}
-                    <InlineMath math={`D_{\\rm agri}=${P.D_agri}`} /> m³/día; las barras de la lámina son el volumen consumido en cada hora,{' '}
-                    <InlineMath math="\int_k^{k+1}f\,d\tau\cdot D/24=\tfrac12(f_k+f_{k+1})\,D/24" /> [m³] (la integral exacta de la interpolación lineal),
-                    que suman <InlineMath math="D" /> en el día. Volumen de la hora, caudal (m³/h) y volumen acumulado son tres cosas distintas: la lámina
-                    muestra la primera arriba y, abajo, el volumen de cada paso de 10 h y el volumen almacenado en el tanque.</p>
+                    <InlineMath math={`D_{\\rm agri}=${P.D_agri}`} /> m³/día. Las curvas de arriba son ese volumen consumido por hora en cada instante del día (no acumulado): su área en el día
+                    es <InlineMath math="D" />. Abajo, el volumen de cada paso de 10 h y el volumen almacenado en el tanque.</p>
                 <ul>
                     <li>Doméstico: dos máximos, a las {domPicos[0]} h ({m3h(domPicos[0])} m³/h) y a las {domPicos[1]} h ({m3h(domPicos[1])} m³/h);
                         mínimo a las {domMin} h ({dom(domMin).toFixed(1)} m³/h).</li>
