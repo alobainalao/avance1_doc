@@ -29,6 +29,7 @@ import A3R13 from '../slides-avance3s/A3R13.jsx';
 import A3R14 from '../slides-avance3s/A3R14.jsx';
 import A3R15 from '../slides-avance3s/A3R15.jsx';
 import A3R16 from '../slides-avance3s/A3R16.jsx';
+import A3R17 from '../slides-avance3s/A3R17.jsx';
 import { referenciasLaminaS, tituloReferenciasS, N_LAMINAS_S } from '../slides-avance3s/referencias.jsx';
 
 // Narrativa: problema físico → modelo MRMT → resolución numérica → campos de estado → problema de control → método
@@ -52,10 +53,11 @@ const avance3sSlides = [
     { id: 15, title: 'El sistema adjunto se resuelve hacia atrás', component: A3D09, duration: 75, section: 'Adjunto', special: null }, // [20]
     { id: 16, title: 'Del adjunto al gradiente', component: A3D10, duration: 60, section: 'Adjunto', special: null },               // [21]
     { id: 17, title: 'Verificación del gradiente', component: A3R09, duration: 60, section: 'Adjunto', special: null },             // [22]
-    { id: 18, title: 'Los adjuntos del modelo MRMT por bloques', component: A3R10, duration: 50, section: 'Adjunto', special: null },                     // [23]–[25]
-    { id: 19, title: 'Restricciones: por qué no proyectar', component: A3R11, duration: 60, section: 'Optimización', special: null }, // [27]
+    { id: 18, title: 'Los cinco adjuntos del modelo MRMT por bloques', component: A3R10, duration: 50, section: 'Adjunto', special: null },                     // [23]–[25]
+    { id: 19, title: 'Restricciones: proyectar o no salir', component: A3R11, duration: 60, section: 'Optimización', special: null }, // [27]
     { id: 20, title: 'Algoritmo: región de confianza con barrera', component: A3R12, duration: 90, section: 'Optimización', special: null }, // [28]
     { id: 21, title: 'Convergencia y controles', component: A3R13, duration: 75, section: 'Resultados', special: null },            // [29]–[36]
+    { id: 21.5, title: 'Tres modelos: ¿llegan al mismo óptimo?', component: A3R17, duration: 60, section: 'Resultados', special: null }, // 29-nov: serie 33 (preliminar) y serie 34
     { id: 22, title: 'La solución óptima en el acuífero', component: A3R14, duration: 75, section: 'Resultados', special: null, oculta: true }, // [29]–[36]; fuera desde el 28-nov
     { id: 23, title: 'Trabajo realizado y proyectado', component: A3R15, duration: 45, section: 'Cierre', special: null },          // [37] + [38]
     ...Array.from({ length: N_LAMINAS_S }, (_, i) => ({ id: 24 + i / 10, title: tituloReferenciasS(i), component: referenciasLaminaS(i), duration: 10, section: 'Cierre', special: null })),

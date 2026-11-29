@@ -12,7 +12,8 @@ import { TC2D } from '../slides-avance3/trustConstr2d.js';
 // con el mismo esquema 2D. Cada fase con UNA ecuación arriba y a todo el ancho, la figura y una explicación breve; el registro
 // del optimizador y las reglas de SciPy 1.17.1 (equality_constrained_sqp.py, 50–56 y 192–208: ρ y el radio;
 // tr_interior_point.py: τ = 0.995, μ ← 0.2 μ, Δ ← máx(Δ₀, 5Δ)) solo en la versión de estudio. La figura conserva sus nueve
-// fases internas (FIG_*); la lámina empieza en la cuarta (FIG0 = 3), con las tres primeras ya dibujadas.
+// fases internas (FIG_*); la lámina usa las fases 3, 4, 5, 7 y 8 (FIGS). Revisión del 29-nov (el usuario no la entendía): cinco
+// fases, el algoritmo en seis líneas con las activas resaltadas (Algoritmo) y textos más cortos; «junto al borde» va en las notas.
 // Del punto inicial al óptimo (tesis, Cap. III: algoritmo de optimización y eq:criticidad). La figura es una
 // ilustración en 2D con iterados REALES de trust-constr (codigo/scripts/exportar_trust_constr_2d.py: mismo algoritmo y
 // opciones que la serie 33, sobre un cuadrático con cotas y dos restricciones acopladas); no es la corrida del acuífero.
@@ -68,16 +69,14 @@ const EQS = [
     String.raw`p_k=\arg\min_{\|p\|_s\le\Delta_k}\ m_k(p),\qquad m_k(p)=\hat J(u_k)+\nabla\hat J(u_k)^{\!\top}p+\tfrac12\,p^{\!\top}B_k\,p,\qquad u_0\in\mathcal U_{ad}`,
     String.raw`\rho_k=\frac{\hat J(u_k)-\hat J(u_k+p_k)}{m_k(0)-m_k(p_k)},\qquad u_{k+1}=\begin{cases}u_k+p_k&\rho_k>\eta\\ u_k&\text{si no, y }\Delta\downarrow\end{cases}`,
     String.raw`\min_{u}\ \hat J(u)-\mu\sum_{i}\log c_i(u),\qquad \mu\leftarrow\mu/5\ \text{al resolver cada subproblema}`,
-    String.raw`\nabla\big(-\mu\log c_1\big)=-\frac{\mu}{c_1}\,\nabla c_1,\qquad \nabla^2\big(-\mu\log c_1\big)=\frac{\mu}{c_1^2}\,\nabla c_1\nabla c_1^{\!\top}`,
     String.raw`\lambda_i\,s_i=\mu\ \xrightarrow{\ \mu\to0\ }\ \lambda_i\,c_i(\hat u)=0,\qquad c_1\approx\mu/\lambda`,
     String.raw`\chi(u_k)=\big\|\,u_k-P_{\mathcal U_{ad}}\big(u_k-\nabla\hat J(u_k)\big)\big\|_\infty<10^{-4}`,
 ];
 const FASES = [
-    { n: 'Inicio y paso', dur: 3.0,
-      p: <>Se parte de <InlineMath math="u_0" /> admisible, en el interior. Con <InlineMath math="\nabla\hat J(u_k)" /> (una resolución adjunta) y la
-          curvatura <InlineMath math="B_k" /> (BFGS) se arma un modelo cuadrático; el paso lo minimiza en la región de confianza{' '}
-          <InlineMath math="\|p\|_s\le\Delta" />: la dirección la fija el modelo, la longitud el radio. El primer paso llega a su borde
-          ({pp.norma.toFixed(2)}).</>,
+    { n: 'Modelo y paso', dur: 3.0,
+      p: <>Desde <InlineMath math="u_0" /> admisible: con <InlineMath math="\nabla\hat J(u_k)" /> (un directo y un adjunto) y la curvatura{' '}
+          <InlineMath math="B_k" /> (BFGS) se arma un modelo cuadrático <InlineMath math="m_k" />. El paso lo minimiza sin salir de la región de
+          confianza <InlineMath math="\|p\|\le\Delta" />, donde el modelo es fiable. El primer paso llega a su borde.</>,
       d: <>Se parte de un punto admisible <InlineMath math="u_0" /> (en las corridas, el caudal estándar con <InlineMath math="z_p=-600" /> m, llevado
           al interior). <InlineMath math="\nabla\hat J=\partial_uJ+(\partial_ue)^*\psi" /> sale de una resolución adjunta; aquí{' '}
           <InlineMath math="\hat J" /> es cuadrático y el gradiente es analítico. El gradiente no es la dirección del paso: con él y con la
@@ -87,10 +86,9 @@ const FASES = [
           {pp.holguras_x0[0]} y {pp.holguras_x0[1]}) la región es una elipse pequeña (semiejes {REG[0].semiejes[0].toFixed(2)} y{' '}
           {REG[0].semiejes[1].toFixed(2)}) y el primer paso, que llega a su borde, mide {pp.norma.toFixed(2)}.</> },
     { n: 'Aceptar o rechazar', dur: 2.6,
-      p: <><InlineMath math="\rho" /> = reducción real / reducción predicha. Fue{' '}
-          <InlineMath math={`\\rho=${ITS[1].rho.toFixed(2)}\\ge0.9`} />: se acepta, <InlineMath math="u_{k+1}=u_k+p_k" />, y el radio crece a{' '}
-          {fmtD(ITS[1].delta_nuevo)}; el segundo paso es largo. Con <InlineMath math="\rho<10^{-8}" /> se rechazaría y{' '}
-          <InlineMath math="\Delta" /> bajaría. <InlineMath math="B_k" /> se actualiza con el cambio del gradiente (BFGS).</>,
+      p: <><InlineMath math="\rho" /> compara lo que bajó <InlineMath math="\hat J" /> con lo que predijo el modelo. Si es grande, el modelo es
+          bueno: se acepta y <InlineMath math="\Delta" /> crece; si es casi cero, se rechaza y <InlineMath math="\Delta" /> baja. Aquí{' '}
+          <InlineMath math={`\\rho=${ITS[1].rho.toFixed(2)}`} />: se acepta y el radio crece a {fmtD(ITS[1].delta_nuevo)}.</>,
       d: <><InlineMath math="\rho" /> = reducción real / reducción predicha por el modelo. Con{' '}
           <InlineMath math={`\\rho_1=${ITS[1].rho.toFixed(2)}\\ge${RG.rho_grande}`} /> el modelo es fiable y{' '}
           <InlineMath math={`\\Delta\\leftarrow\\max(${RG.crece_grande}\\|p\\|,\\Delta)=${fmtD(ITS[1].delta_nuevo)}`} />: la región
@@ -100,31 +98,24 @@ const FASES = [
           da pasos malos, sino muchos y lentos. Aquí no se rechazó ninguno. En cada punto evaluado (aceptado o no) la BFGS se actualiza con{' '}
           <InlineMath math="(p,\ \nabla\hat J(u_k+p)-\nabla\hat J(u_k))" />: la curvatura se aprende de los gradientes, sin Hessiana.</> },
     { n: 'Barrera μ', dur: 4.0,
-      p: <>Cada μ tiene su mínimo con barrera (◇), dentro del conjunto: <InlineMath math="-\mu\log s_i" /> crece sin cota en el borde.
-          Al alcanzarlo, μ ← μ/5 y <InlineMath math="\Delta\leftarrow\max(\Delta_0,5\Delta)" />: el siguiente ◇ está más cerca del borde.</>,
+      p: <>El modelo no es de <InlineMath math="\hat J" /> sino de <InlineMath math="\hat J-\mu\sum_i\log s_i" />: por eso los pasos quedan
+          dentro (lámina anterior). Para cada μ hay un mínimo ◇; el iterado lo persigue y, al alcanzarlo, μ ← μ/5.</>,
       d: <>Para cada μ, <InlineMath math="\hat J-\mu\sum\log s_i" /> tiene un mínimo dentro del conjunto (◇): el logaritmo crece sin
           cota cuando una holgura <InlineMath math="s_i\to0" />, así que el borde no se alcanza. Al bajar μ el ◇ se acerca al borde:
           es el <i>camino central</i>. El iterado 3 ya está junto al ◇ de μ = 0.1; en la iteración 4 no se mueve, solo baja μ a
           0.02 (y <InlineMath math="\Delta" /> se multiplica por 5), y el paso 5 persigue el nuevo ◇.</> },
-    { n: 'Junto al borde', dur: 3.0,
-      p: <>Junto al lado, <InlineMath math="-\nabla\hat J" /> apunta casi hacia afuera ({Math.round(angulo(I5))}°). La barrera
-          suma <InlineMath math="-\mu\nabla c_1/c_1" /> hacia adentro y curvatura <InlineMath math="\mu/c_1^2" /> en la normal: el modelo es muy
-          empinado hacia el borde y su mínimo queda casi tangente ({Math.round(I6.angulo_lado)}° con el lado).</>,
-      d: <>En <InlineMath math="u_5" />, <InlineMath math="-\nabla\hat J" /> forma {Math.round(angulo(I5))}° con el lado acoplado: casi todo
-          empuja hacia afuera; su parte tangencial es {Math.abs(I5.gt).toFixed(2)} de {Math.hypot(I5.gn, I5.gt).toFixed(2)}. La barrera{' '}
-          <InlineMath math="-\mu\log c_1" /> empuja hacia adentro, normal al lado, con fuerza <InlineMath math="\mu\|\nabla c_1\|/c_1" /> que
-          crece al acercarse, y vuelve muy empinado el modelo en esa dirección. Queda libre la tangencial: el paso 5 → 6 forma{' '}
-          {Math.round(I6.angulo_lado)}° con el lado y conserva la distancia (<InlineMath math="c_1" />: {I5.c1.toFixed(3)} →{' '}
-          {I6.c1.toFixed(3)}). Lo que se vuelve tangente es el paso, no el gradiente.</> },
     { n: 'μ → 0', dur: 0.6 + 0.6 * (PARO.k - 1 - 5) + 0.6,
-      p: <>Cada μ menor deja acercarse más (<InlineMath math="c_1\approx\mu/\lambda" />): los ◇ forman el camino central que termina en{' '}
-          <InlineMath math="\hat u" />. Ningún paso cruza: fuera del conjunto la barrera vale +∞ y el paso se rechaza.</>,
+      p: <>Cada μ menor deja acercarse más al borde (<InlineMath math="c_1\approx\mu/\lambda" />): los ◇ forman el camino central hasta{' '}
+          <InlineMath math="\hat u" />. Junto al borde el paso se vuelve casi tangente: la barrera frena la parte que saldría.</>,
       d: <>Se alternan μ ← μ/5 y un paso. La barrera deja acercarse hasta <InlineMath math="c_1\approx\mu/\lambda" /> ({sci(r6.c1)} →{' '}
           {sci(PARO.c1)}) y la componente tangencial de <InlineMath math="-\nabla\hat J" />, la única que aún baja{' '}
           <InlineMath math="\hat J" /> sin salir del conjunto, se anula ({sci(Math.abs(r6.gt))} → {sci(Math.abs(PARO.gt))}). χ baja de{' '}
           {sci(r6.chi)} a {sci(PARO.chi)}: en la iteración {PARO.k}, <InlineMath math="\chi<10^{-4}" /> y aquí se pararía (recuadro
-          ampliado).</> },
-    { n: 'Convergencia', dur: 2.2,
+          ampliado). Junto al lado activo, <InlineMath math="-\nabla\hat J" /> apunta casi hacia afuera ({Math.round(angulo(I5))}° en{' '}
+          <InlineMath math="u_5" />); la barrera suma <InlineMath math="-\mu\nabla c_1/c_1" /> hacia adentro y curvatura{' '}
+          <InlineMath math="\mu/c_1^2" /> en la normal, así que el paso 5 → 6 forma {Math.round(I6.angulo_lado)}° con el lado y conserva la
+          distancia (<InlineMath math="c_1" />: {I5.c1.toFixed(3)} → {I6.c1.toFixed(3)}).</> },
+    { n: 'Parada: χ', dur: 2.2,
       p: <>Se para cuando <InlineMath math="\chi<10^{-4}" />: el gradiente proyectado ya no mueve el punto. En el óptimo,{' '}
           <InlineMath math="-\nabla\hat J" /> es perpendicular al lado activo: ninguna dirección admisible baja <InlineMath math="\hat J" /> (KKT).</>,
       d: <>χ mide cuánto se movería <InlineMath math="u_k" /> con un paso de gradiente proyectado: es cero si y solo si <InlineMath math="u_k" />{' '}
@@ -136,9 +127,35 @@ const FASES = [
 ];
 // fase de la figura (0…8) y su tiempo local a partir de la fase de la lámina (0…5): la lámina empieza en la fase 3 de la
 // figura (el conjunto, las curvas de nivel, u₀ y −∇Ĵ ya dibujados; el conjunto y por qué no proyectar están en la anterior)
-const FIG0 = 3;
-const figura = (fase, l) => [fase + FIG0, l];
-const DURF = [1, 1, 1, ...FASES.map(x => x.dur)];
+// El algoritmo en seis líneas (29-nov, para seguir la lámina): cada fase resalta las líneas que muestra la figura.
+const ALGORITMO = [
+    <>Inicio: <InlineMath math="u_0\in\mathcal U_{ad}" /> en el interior, <InlineMath math="\mu=0.1" />, <InlineMath math="\Delta=1" /></>,
+    <>Gradiente <InlineMath math="\nabla\hat J(u_k)" /> (un directo y un adjunto) y curvatura <InlineMath math="B_k" /> (BFGS)</>,
+    <>Paso <InlineMath math="p_k" />: mínimo del modelo de <InlineMath math="\hat J-\mu\sum_i\log s_i" /> con <InlineMath math="\|p\|\le\Delta" /></>,
+    <><InlineMath math="\rho_k" /> = real / predicha: aceptar o rechazar <InlineMath math="u_k+p_k" />; ajustar <InlineMath math="\Delta" /></>,
+    <>Si el problema con ese μ ya está resuelto: <InlineMath math="\mu\leftarrow\mu/5" /></>,
+    <>Repetir 2–5 hasta <InlineMath math="\chi(u_k)<10^{-4}" /></>,
+];
+const ACTIVAS = [[0, 1, 2], [3], [2, 4], [4], [5]];
+function Algoritmo({ fase, pub }) {
+    return (
+        <ol style={{ margin: '0 0 10px', padding: '8px 12px 8px 34px', border: '1px solid var(--a3-filete, #C9D3DB)', borderRadius: 6,
+                     fontSize: pub ? 18 : 16, lineHeight: 1.35, color: 'var(--sl-muted)' }}>
+            {ALGORITMO.map((t, k) => {
+                const act = ACTIVAS[fase].includes(k);
+                return (
+                    <li key={k} style={{ padding: '2px 6px', margin: '1px 0', borderRadius: 4, color: act ? 'var(--sl-text)' : 'var(--sl-muted)',
+                                         background: act ? 'color-mix(in srgb, var(--sl-accent) 13%, transparent)' : 'transparent', fontWeight: act ? 500 : 400 }}>
+                        {t}
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+const FIGS = [3, 4, 5, 7, 8];          // 29-nov: la fase 6 de la figura («junto al borde») queda en las notas de «μ → 0»
+const figura = (fase, l) => [FIGS[fase], l];
+const DURF = Array.from({ length: 9 }, (_, k) => (FIGS.includes(k) ? FASES[FIGS.indexOf(k)].dur : k === 6 ? 3.0 : 1));
 const FIN = 8;                 // última fase de la figura (óptimo y KKT)
 
 // Posición en el registro del optimizador (real, con fracción) para la fase y el tiempo local.
@@ -482,6 +499,7 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                     <Figura fase={fig} P={avance} l={lf} />
                 </div>
                 <div>
+                    <Algoritmo fase={fase} pub={pub} />
                     <p style={{ margin: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.42 }}>
                         {pub ? FASES[fase].p : FASES[fase].d}
                     </p>
@@ -516,6 +534,32 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                 ))}
             </div>
             <Notas titulo="Del punto inicial al óptimo: cómo leer la lámina">
+                <h4>Guía para aprender el método (de lo simple a trust-constr)</h4>
+                <ol>
+                    <li><b>Sin restricciones, con búsqueda en línea.</b> Descenso por gradiente y Newton en 2D: dirección, longitud del paso,
+                        condición de Armijo <Cita k="Nocedal2006" p="caps. 2–3" />. Ejercicio: minimizar <InlineMath math="\tfrac12(\xi^2+6\eta^2)" /> (el{' '}
+                        <InlineMath math="\hat J" /> de esta figura) con gradiente y con Newton y contar iteraciones.</li>
+                    <li><b>Región de confianza.</b> En vez de elegir la longitud sobre una dirección fija, se elige el radio Δ y el paso minimiza el
+                        modelo dentro de él; ρ decide aceptar y cambiar Δ <Cita k="Nocedal2006" p="cap. 4" /> <Cita k="conn2000trust" />. Ejercicio: con
+                        el mismo cuadrático, ver que con Δ grande el primer paso ya es el de Newton.</li>
+                    <li><b>Cuasi-Newton (BFGS).</b> Cómo se aprende <InlineMath math="B_k" /> de las diferencias de gradientes, sin Hessiana{' '}
+                        <Cita k="Nocedal2006" p="cap. 6" />. Aquí el gradiente sale del adjunto, así que BFGS es lo único que da curvatura.</li>
+                    <li><b>Condiciones KKT.</b> Lagrangiano, multiplicadores, restricciones activas y complementariedad{' '}
+                        <InlineMath math="\lambda_ic_i=0" /> <Cita k="Nocedal2006" p="cap. 12" />. Ejercicio: el óptimo del esquema está en{' '}
+                        <InlineMath math="u_1+u_2=1.25" />; comprobar que <InlineMath math="-\nabla\hat J(\hat u)=\lambda(1,1)" /> con λ ≈ 1.12.</li>
+                    <li><b>Gradiente proyectado y χ.</b> Por qué con solo cotas proyectar es recortar y con el tanque es un problema cuadrático
+                        (lámina anterior); χ como medida de KKT <Cita k="Nocedal2006" p="§ 16.7" />.</li>
+                    <li><b>Barrera logarítmica y punto interior.</b> El subproblema <InlineMath math="\hat J-\mu\sum\log s_i" />, el camino central,{' '}
+                        <InlineMath math="\lambda_is_i=\mu" />, la regla μ ← μ/5 y la fracción a la frontera <Cita k="Nocedal2006" p="cap. 19" />.
+                        Ejercicio: en el esquema, verificar que <InlineMath math="\mu/c_1" /> en el camino central tiende a λ (
+                        {CC.slice(0, 4).map(c => c.mu_c1.toFixed(2)).join(', ')}, … → {OPT.lambda_lin[0].toFixed(2)}).</li>
+                    <li><b>trust-constr en sí.</b> Región de confianza para el problema con barrera y restricciones de igualdad (Byrd–Omojokun: paso normal
+                        y paso tangencial) dentro de un esquema de punto interior <Cita k="byrd1999interior" />; es lo que hace SciPy en{' '}
+                        <code>tr_interior_point.py</code> y <code>equality_constrained_sqp.py</code>.</li>
+                    <li><b>Práctica con el código.</b> <code>codigo/scripts/exportar_trust_constr_2d.py</code> corre trust-constr en este esquema: cambiar
+                        el punto inicial, <InlineMath math="\mu_0" /> o <InlineMath math="\Delta_0" /> y mirar los iterados; luego leer el registro de una corrida
+                        del acuífero (χ, μ, Δ, ρ por iteración) con esta lámina al lado.</li>
+                </ol>
                 <h4>Las nueve preguntas, en orden</h4>
                 <ol>
                     <li><b>Punto inicial.</b> <InlineMath math="u_0" />: el bombeo estándar en los 72 pasos y <InlineMath math="z_p^0=-600" /> m, llevado al

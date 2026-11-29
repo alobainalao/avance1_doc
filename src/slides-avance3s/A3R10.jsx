@@ -2,76 +2,26 @@ import React from 'react';
 import { InlineMath } from 'react-katex';
 import SlideLayout from '../layouts-v2/SlideLayout.jsx';
 import { Notas } from '../slides-avance3/version.jsx';
-import { ANIM } from './animBloque.js';
-import { CAMPOS } from './camposBloque.js';
-import { useRelojCampos, Cuadro, BarraContinua, Controles } from './animacion.jsx';
+import { VideoRejilla } from './rejilla.jsx';
 
-// Los adjuntos del modelo MRMT por bloques (versión simplificada). Revisión del 28-nov-2026 (2.ª): ψ_h y −ψ_C grandes, con
-// las flechas de dirección de u sobre −ψ_C, y UNA sola inmóvil (la más lenta, r = 3): en inicial.npz las tres −ψ_im,r tienen
-// la forma de −ψ_C (similitud coseno ≥ 0.997 en todos los cuadros; τ_r = 4–14 h ≪ T = 30 días) y un cociente con ψ_C
-// constante en el tiempo (≈ 3·10⁻⁶, 2·10⁻⁶ y 1·10⁻⁶: el código escribe la fila inmóvil como la actualización punto a punto,
-// sin el peso φRη_r/Δt de la fila móvil). Un solo reloj (animacion.jsx) que va de T a 0, como el adjunto; el rótulo es t.
-// Paleta turbo de la investigación (codigo/view/plot.py), escala logarítmica simétrica, cada campo entre su máximo |ψ| en
-// todos los cuadros. Datos: ANIM.inicial (exportar_simplificada.py campos inicial … --adjunto; ψ_C y ψ_im en P2
-// interpolados a P1, ψ_im del vector dual con _campo_desde_dual).
-const A = ANIM.inicial, D = CAMPOS.inicial;
-const TAU = ['4.2 h', '5.6 h', '13.9 h'];
-const HPS = 40;                                   // horas por segundo: los 30 días hacia atrás en 18 s
-
-const Panel = ({ titulo, children }) => (
-    <div style={{ minWidth: 0 }}>
-        <p style={{ margin: '0 0 1px', fontSize: 'var(--a3-fs-etiqueta)', fontFamily: 'var(--a3-sans)', color: 'var(--sl-text)', fontWeight: 600 }}>{titulo}</p>
-        {children}
-    </div>
-);
+// Los cinco adjuntos del modelo MRMT por bloques (versión simplificada). Revisión del 29-nov-2026 (pedido del usuario): los cinco
+// campos adjuntos sincronizados en un solo video, rejilla 3 × 2 como la lámina de campos y sin flechas: ψ_h | −ψ_C; −ψ_im,1 |
+// −ψ_im,2; −ψ_im,3 | barra de color (codigo/scripts/animar_rejilla_simplificada.py adjuntos). Paleta turbo de la investigación
+// (codigo/view/plot.py), escala logarítmica simétrica, cada campo entre su máximo |ψ| en todos los cuadros; el video va de T a 0,
+// como se resuelve el adjunto. Datos: data/output/simplificada_h2/inicial.npz (exportar_simplificada.py campos inicial … --adjunto;
+// ψ_C y ψ_im en P2 interpolados a P1, ψ_im del vector dual con _campo_desde_dual). En inicial.npz las tres −ψ_im,r tienen la forma
+// de −ψ_C (similitud coseno ≥ 0.997) y un cociente con ψ_C constante en el tiempo (≈ 3·10⁻⁶, 2·10⁻⁶ y 1·10⁻⁶: escala de la fila
+// inmóvil en el código).
+const T0 = 10, T1 = 720;                          // primer y último cuadro guardado [h]
 
 export default function A3R10({ theme = 'dark' }) {
-    const T = A && A.t_adj_h ? A.t_adj_h : [0, 1];
-    const reloj = useRelojCampos(T[0], T[T.length - 1], HPS, true);
-    if (!A || !A.psiH || !D) {
-        return (
-            <SlideLayout title="Los adjuntos del modelo MRMT por bloques" theme={theme} justify="flex-start">
-                <p style={{ color: 'var(--a3-pluma)', fontFamily: 'var(--a3-sans)' }}>Pendiente: adjuntos del control inicial (exportar_simplificada.py … --adjunto).</p>
-            </SlideLayout>
-        );
-    }
-    const zp = D.x[D.x.length - 1];
-    const comun = { reloj, t_h: A.t_adj_h, nx: A.nx, ny: A.ny, zp, paleta: 'adj' };
-    // flechas de u en los mismos instantes que los adjuntos (los cuadros del estado que coinciden con t_adj_h)
-    const flechas = A.flechas && { ...A.flechas, cuadros: A.t_adj_h.map(t => A.flechas.cuadros[A.t_h.indexOf(t)]) };
     return (
-        <SlideLayout title="Los adjuntos del modelo MRMT por bloques" theme={theme} justify="flex-start">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 24, margin: '0 0 6px' }}>
-                <p style={{ margin: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.3, flex: 1.2 }}>
-                    Resueltos hacia atrás desde <InlineMath math="T" />: dónde y cuándo un cambio del estado afectaría al nitrato que capta el pozo.
-                </p>
-                <div style={{ flex: 1 }}><Controles reloj={reloj} rotulo="(de T hacia 0)" /></div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 30px' }}>
-                <Panel titulo={<>Flujo, <InlineMath math="\psi_h" /></>}><Cuadro {...comun} campo={A.psiH} /></Panel>
-                <Panel titulo={<>Región móvil, <InlineMath math="-\psi_C" />, y dirección de <InlineMath math="\mathbf u" /></>}>
-                    <Cuadro {...comun} campo={A.psiC} flechas={flechas} />
-                </Panel>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 30px', marginTop: 8, alignItems: 'start' }}>
-                <Panel titulo={<>Inmóvil más lenta, <InlineMath math="-\psi_{{\rm im},3}" /> <span style={{ fontWeight: 400, color: 'var(--sl-muted)' }}>(τ = {TAU[2]})</span></>}>
-                    <Cuadro {...comun} campo={A.psiIm[2]} />
-                </Panel>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
-                    <p style={{ margin: 0, fontSize: 'var(--a3-fs-nota)', fontFamily: 'var(--a3-sans)', color: 'var(--sl-text)', lineHeight: 1.4 }}>
-                        <InlineMath math="-\psi_C" /> es la zona de captura del pozo: crece de unos 120 m en <InlineMath math="T" /> a unos 540 m treinta días
-                        antes, casi igual hacia los dos lados, porque el bombeo domina al flujo regional.
-                    </p>
-                    <p style={{ margin: 0, fontSize: 'var(--a3-fs-nota)', fontFamily: 'var(--a3-sans)', color: 'var(--sl-text)', lineHeight: 1.4 }}>
-                        Las tres inmóviles tienen la forma de <InlineMath math="-\psi_C" />: intercambian en {TAU[0]} a {TAU[2]}, mucho menos que{' '}
-                        <InlineMath math="T=30" /> días. Se muestra la más lenta.
-                    </p>
-                    <BarraContinua escala={A.psiH.escala} paleta="adj" unidad="ψ / máx |ψ|" ancho={400} normalizada />
-                    <p style={{ margin: 0, fontSize: 'var(--a3-fs-nota)', fontFamily: 'var(--a3-sans)', color: 'var(--sl-muted)', lineHeight: 1.3 }}>
-                        Control inicial; cada campo entre su máximo |ψ| en todos los cuadros, escala logarítmica simétrica.
-                    </p>
-                </div>
-            </div>
+        <SlideLayout title="Los cinco adjuntos del modelo MRMT por bloques" theme={theme} justify="flex-start">
+            <p style={{ margin: '0 0 4px', fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.3 }}>
+                Resueltos hacia atrás desde <InlineMath math="T" />: dónde y cuándo un cambio del estado afectaría al nitrato que capta el pozo.{' '}
+                <InlineMath math="-\psi_C" /> es la zona de captura; las tres inmóviles tienen su forma.
+            </p>
+            <VideoRejilla nombre="adjuntos" theme={theme} t0={T0} t1={T1} adjunto />
             <Notas titulo="Cómo leer los adjuntos">
                 <p>
                     <InlineMath math="\psi_C" /> es el multiplicador de la ecuación móvil: su valor en un punto y un instante mide cuánto cambiaría el término de
@@ -93,18 +43,17 @@ export default function A3R10({ theme = 'dark' }) {
                         sobre el pozo, hacia la capa por donde llega la pluma. El máximo de <InlineMath math="|\psi_C|" /> solo cambia un factor 2 en los 30 días.</li>
                     <li><b>Inmóviles.</b> Similitud coseno entre <InlineMath math="\psi_{{\rm im},r}" /> y <InlineMath math="\psi_C" /> ≥ 0.997 en todos los
                         cuadros: con <InlineMath math="\tau_r" /> = 4.2, 5.6 y 13.9 h frente a <InlineMath math="\Delta t=10" /> h y <InlineMath math="T=30" /> días,
-                        cada inmóvil sigue a la móvil con menos de un paso de retraso. Por eso la lámina muestra solo la más lenta.</li>
+                        cada inmóvil sigue a la móvil con menos de un paso de retraso: los cinco paneles lo muestran.</li>
                     <li><b>Escala de las inmóviles.</b> <InlineMath math="\psi_{{\rm im},r}/\psi_C" /> es constante en el tiempo (≈ 3·10⁻⁶, 2·10⁻⁶ y 1·10⁻⁶): es
                         la escala con que el código escribe la fila inmóvil (la actualización punto a punto, sin el peso{' '}
                         <InlineMath math="\phi R\eta_r/\Delta t" /> de la fila móvil), no un efecto físico. Normalizar cada panel por su máximo evita
                         compararlas con <InlineMath math="\psi_C" /> en magnitud.</li>
                 </ul>
                 <p>
-                    Animación: los adjuntos se guardan en uno de cada cuatro pasos ({A.t_adj_h.length} cuadros) y se rasterizan en {A.nx} × {A.ny} celdas; en cada
-                    instante el lienzo interpola linealmente, en la escala logarítmica simétrica, entre los dos cuadros que lo encierran. Cada panel está
-                    normalizado por su propio máximo: comparan formas, no magnitudes. Sobre <InlineMath math="-\psi_C" />, las flechas de dirección de{' '}
-                    <InlineMath math="\mathbf u" /> de la lámina de campos: el adjunto viaja contra ellas. Los adjuntos se calcularon con la misma resolución que da el gradiente de la
-                    optimización en el control inicial.
+                    Video (el procedimiento de la lámina de campos): los adjuntos del primer paso y de uno de cada dos pasos (37 cuadros), interpolados
+                    linealmente a una rejilla regular de 800 × 237 puntos, recortados al dominio y, entre dos cuadros guardados, interpolados en el tiempo;
+                    el video corre de <InlineMath math="T" /> a 0 a 40 h por segundo. Cada panel está normalizado por su propio máximo: comparan formas, no
+                    magnitudes. Los adjuntos se calcularon con la misma resolución que da el gradiente de la optimización en el control inicial.
                 </p>
             </Notas>
         </SlideLayout>

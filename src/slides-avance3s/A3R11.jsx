@@ -8,7 +8,8 @@ import { TC2D } from '../slides-avance3/trustConstr2d.js';
 
 // Restricciones: por qué no proyectar (versión simplificada; revisión del 28-nov-2026, 2.ª, pedida por el usuario). Cuatro
 // fases: el conjunto admisible (cotas y restricciones acopladas), recortar no basta, proyectar (un problema cuadrático con
-// 360 desigualdades) y la barrera como alternativa; el inicio, el gradiente y el algoritmo van en la lámina siguiente, que usa
+// 360 desigualdades) y la barrera como alternativa, en el mismo esquema (29-nov: niveles de Ĵ − μΣ log s_i, paso que queda
+// dentro y camino central; antes era una figura 1D aparte que no mostraba por qué sustituye a la proyección); el inicio, el gradiente y el algoritmo van en la lámina siguiente, que usa
 // el MISMO esquema 2D: el pentágono, el cuadrático Ĵ y la escala de trustConstr2d.js (codigo/scripts/exportar_trust_constr_2d.py).
 // El ejemplo es exacto en ese esquema: desde u_k = (0.6, 0.3), ũ = u_k − ρ∇Ĵ(u_k) con ρ = 0.25 sale del conjunto; recortar a
 // las cotas da (1, 1), que sigue fuera del lado acoplado u₁ + u₂ ≤ 1.25; la proyección es el pie de la perpendicular a ese lado
@@ -45,46 +46,92 @@ const LADOS = [[0, 1, 'cota'], [1, 2, 'cota'], [2, 3, 'acoplada'], [3, 4, 'acopl
 const clamp = v => Math.max(0, Math.min(1, v));
 const halo = { paintOrder: 'stroke', stroke: 'var(--sl-bg)', strokeWidth: 5, strokeLinejoin: 'round' };
 
-const eqU = g => String.raw`\begin{aligned}\mathcal U_{ad}=\{u\in\mathbb R^{73}:\ &0\le Q_n\le\overline Q_n,\ \ z_{\min}\le z_p\le z_{\max}&&\textcolor{${g}}{\text{cotas: }146}\\
-&0\le S_n(u)\le S_{\max},\ \ n=1,\dots,72&&\textcolor{${g}}{\text{tanque: }144}\\
-&\textstyle\sum_{k=n}^{n+N_w-1}Q_k\le f_d\,Q_{\max}N_w\ \}&&\textcolor{${g}}{\text{ciclo: }70}\end{aligned}`;
+// a la derecha, de dónde sale cada número (funtions/optimizador.py:conjunto_admisible con la configuración: 73 cotas inferiores y
+// 73 superiores finitas, 72 filas del tanque con las dos cotas, 70 ventanas del ciclo con la cota superior)
+const eqU = g => String.raw`\begin{aligned}\mathcal U_{ad}=\{u\in\mathbb R^{73}:\ &0\le Q_n\le\overline Q_n,\ \ z_{\min}\le z_p\le z_{\max}&&\textcolor{${g}}{\text{cotas: }2\times73=146}\\
+&0\le S_n(u)\le S_{\max},\ \ n=1,\dots,72&&\textcolor{${g}}{\text{tanque: }2\times72=144}\\
+&\textstyle\sum_{k=n}^{n+2}Q_k\le 3f_d\,Q_{\max},\ \ n=1,\dots,70\ \}&&\textcolor{${g}}{\text{ciclo: }72-3+1=70}\\
+&&&\textcolor{${g}}{\text{total: }360}\end{aligned}`;
 const eqRecorte = String.raw`\tilde u=u_k-\rho\,\nabla\hat J(u_k),\qquad S_n(u)=S_0+V_s\Delta t\sum_{k\le n}Q_k-\sum_{k\le n}d_k`;
-const eqProy = String.raw`P_{\mathcal U_{ad}}(\tilde u)=\arg\min_{u\in\mathcal U_{ad}}\ \tfrac12\,\|u-\tilde u\|^2\qquad(360\ \text{desigualdades})`;
+const eqProy = String.raw`P_{\mathcal U_{ad}}(\tilde u)=\arg\min_{u\in\mathcal U_{ad}}\ \tfrac12\,\|u-\tilde u\|^2\qquad(146+144+70=360\ \text{desigualdades})`;
 const eqBarrera = String.raw`\min_{u,\ \mathbf s>0}\ \hat J(u)-\mu\sum_i\log s_i\quad\text{s.a.}\quad \mathbf c(u)-\mathbf s=0`;
 
 const FASES = [
-    { n: 'Conjunto admisible', dur: 1.6, eq: g => eqU(g),
-      p: <>Cotas en cada caudal y en la profundidad, y restricciones <b style={{ color: RIEGO }}>acopladas</b>: el tanque {M('S_n')} suma todos los
-          caudales anteriores. En el esquema: la caja de cotas y dos lados oblicuos; el mínimo libre de {M('\\hat J')} (×) cae fuera.</>,
+    { n: 'El problema', dur: 1.6, eq: g => eqU(g),
+      p: <>Se busca el mínimo de {M('\\hat J')} dentro de {M('\\mathcal U_{ad}')}: 73 variables y 360 desigualdades. Las del tanque y del ciclo
+          mezclan caudales: son los lados <b style={{ color: RIEGO }}>oblicuos</b> del esquema. El mínimo libre (×) cae fuera, así que el óptimo está en el borde.</>,
       d: <>{M('u=(Q_1,\\dots,Q_{72},z_p)\\in\\mathbb R^{73}')}. Las cotas son {M('0\\le Q_n\\le\\overline Q_n')} (disponibilidad de la bomba) y{' '}
           {M('z_{\\min}\\le z_p\\le z_{\\max}')}; el tanque, {M('0\\le S_n(u)\\le S_{\\max}')} en cada paso; el ciclo, lo bombeado en cada ventana de{' '}
           {M('N_w=3')} pasos. En el esquema 2D de esta lámina y la siguiente, la caja {M('0\\le u_1,u_2\\le1')} y dos restricciones acopladas{' '}
           {M('u_1+u_2\\le1.25')} y {M('-0.6u_1+u_2\\le0.62')}, que mezclan las dos variables como el tanque mezcla los caudales.</> },
-    { n: 'Recortar no basta', dur: 2.0, eq: () => eqRecorte,
-      p: <>Un paso de descenso {M('\\tilde u')} puede salir de {M('\\mathcal U_{ad}')}. Recortar cada componente a sus cotas lo deja en la caja,
-          pero no en el lado acoplado: {M('S_n')} depende de todos los caudales anteriores.</>,
+    { n: 'Un paso sale', dur: 2.0, eq: () => eqRecorte,
+      p: <>Un paso de gradiente, {M('\\tilde u=u_k-\\rho\\nabla\\hat J(u_k)')}, sale del conjunto. Recortar cada variable a sus cotas no lo devuelve:
+          sigue fuera del lado oblicuo, porque {M('S_n')} depende de todos los caudales anteriores.</>,
       d: <>Desde {M(`u_k=(${UK.join(',\\,')})`)}, el paso {M('\\tilde u=u_k-\\rho\\nabla\\hat J(u_k)')} con {M(`\\rho=${RHO}`)} llega a{' '}
           {M(`(${f2(UT[0])},\\,${f2(UT[1])})`)}. Recortar componente a componente, {M('\\min\\{1,\\max\\{0,\\tilde u_i\\}\\}')}, da{' '}
           {M(`(${f2(RECORTE[0])},\\,${f2(RECORTE[1])})`)}: cumple las cotas, pero {M('u_1+u_2=2>1.25')}. En el acuífero: recortar un{' '}
           {M('Q_n')} cambia {M('S_n,S_{n+1},\\dots')}, y el tanque puede vaciarse o desbordarse muchos pasos después.</> },
-    { n: 'Proyectar', dur: 1.8, eq: () => eqProy,
-      p: <>Lo correcto es el punto admisible más cercano: aquí mueve las dos componentes. En el acuífero es un problema cuadrático con 360
-          desigualdades que habría que resolver en cada punto de prueba. Por eso el método no proyecta.</>,
+    { n: 'Proyectar: caro', dur: 1.8, eq: () => eqProy,
+      p: <>Lo correcto es el punto admisible más cercano: aquí mueve las dos componentes. En el acuífero es un problema cuadrático con las 360
+          desigualdades de {M('\\mathcal U_{ad}')} (146 cotas, 144 del tanque y 70 del ciclo) que habría que resolver en cada punto de prueba. Por eso el método no proyecta.</>,
       d: <>La proyección es el pie de la perpendicular al lado activo:{' '}
           {M(`P(\\tilde u)=(${f2(PROY[0])},\\,${f2(PROY[1])})`)}, con {M('\\tilde u-P(\\tilde u)')} paralelo a la normal {M('(1,1)')} y
           multiplicador {M(f2(EXCESO))} ≥ 0: cumple las KKT de la proyección. Es convexa, con solución única, pero sin fórmula cerrada: se
           resuelve de forma iterativa (SLSQP: 0.01 a 12 s, 2.1 s de media, en la serie 33). El gradiente proyectado la necesitaría en cada
           iteración y en cada punto de prueba, con precisión suficiente para no salir del conjunto.</> },
-    { n: 'Barrera', dur: 2.4, eq: () => eqBarrera, id: 'barrera',
-      p: <>En lugar de proyectar, cada desigualdad entra con su holgura {M('s_i=c_i(u)')}. {M('-\\mu\\log s_i')} crece sin cota cuando el margen se
-          anula: el iterado no cruza el borde. El mínimo con barrera (◇) queda a {M('\\mu/\\lambda')} del borde; al bajar {M('\\mu')}, llega a él.</>,
+    { n: 'Barrera: no salir', dur: 2.4, eq: () => eqBarrera, id: 'barrera',
+      p: <>En vez de salir y volver, se cambia la función: a {M('\\hat J')} se suma {M('-\\mu\\sum_i\\log s_i')}, que crece sin cota junto a cada
+          borde ({M('s_i\\to0')}). Sus curvas de nivel se cierran dentro de {M('\\mathcal U_{ad}')}: el paso (verde) ya no sale y no hay nada que
+          proyectar. Al bajar {M('\\mu')}, su mínimo ◇ recorre el camino central hasta el óptimo ● del borde.</>,
       d: <>Cada desigualdad {M('c_i(u)\\ge0')} de {M('\\mathcal U_{ad}')} (cotas, tanque y ciclo) se escribe {M('c_i(u)=s_i')} con una holgura{' '}
           {M('s_i>0')}: el margen hasta el borde, en las unidades de esa restricción. {M('\\mu>0')} no es un margen: es el peso de la barrera.
           Se usa {M('-\\log')} porque tiende a {M('+\\infty')} cuando {M('s_i\\to0^+')}, es suave y convexa, y la optimalidad de cada subproblema
           da las KKT perturbadas {M('\\lambda_is_i=\\mu')}: en la figura, el mínimo con barrera queda a {M('\\mu/\\lambda')} del borde, y con{' '}
-          {M('\\mu\\leftarrow\\mu/5')} llega a él. La lámina siguiente lo recorre en el esquema 2D.</> },
+          {M('\\mu\\leftarrow\\mu/5')} llega a él. En el esquema, con {M('\\mu=0.1')}: las curvas de nivel de {M('\\hat J-\\mu\\sum_i\\log s_i')} son
+          cerradas y están dentro del pentágono; el paso de Newton sobre esa función desde {M('u_k')}, limitado además a 0.995 del margen hasta el
+          borde (fracción a la frontera), cae dentro. Donde la proyección resolvía un problema cuadrático con las 360 desigualdades, aquí basta
+          un paso más corto: lo que cuesta es solo comparar {M('s_i')} con el paso. La lámina siguiente recorre las iteraciones.</> },
 ];
-const BARRERA = 3;       // fase de la barrera: la figura pasa a la de una dimensión
+const BARRERA = 3;       // fase de la barrera, en el mismo esquema 2D
+
+// Barrera en el mismo esquema (fase 4): φ_μ(u) = Ĵ(u) − μ Σ log g_i(u), con g_i = b_i − a_i·u ≥ 0 las seis desigualdades del
+// pentágono (cuatro cotas y las dos acopladas). Su mínimo ◇(μ), por Newton, coincide con el camino central de trust-constr
+// (TC2D.camino_central: μ = 0.1 → (0.593, 0.583)). Las curvas de nivel se trazan por bisección en rayos desde ◇: φ_μ es convexa,
+// así que cada rayo corta cada nivel una sola vez. El paso desde u_k es el de Newton sobre φ_μ con retroceso (se divide entre 2
+// hasta que φ_μ baja): queda en (0.68, 0.46), dentro; el paso completo cruzaría el lado acoplado y φ_μ valdría +∞ allí.
+const AG = [[-1, 0], [1, 0], [0, -1], [0, 1], ...TC2D.A], BG = [0, 1, 0, 1, ...TC2D.b];
+const MU_B = 0.1;
+const Jv = u => { const d = [u[0] - MIN[0], u[1] - MIN[1]], xi = d[0] * CO + d[1] * SE, eta = -d[0] * SE + d[1] * CO; return 0.5 * (xi * xi + KJ * eta * eta); };
+const HJ = [[CO * CO + KJ * SE * SE, CO * SE - KJ * SE * CO], [CO * SE - KJ * SE * CO, SE * SE + KJ * CO * CO]];
+const gi = u => AG.map((a, i) => BG[i] - a[0] * u[0] - a[1] * u[1]);
+const phi = (u, mu) => { const g = gi(u); return g.some(v => v <= 0) ? Infinity : Jv(u) - mu * g.reduce((t, v) => t + Math.log(v), 0); };
+const newton = (u, mu) => {                                         // dirección de Newton de φ_μ en u
+    const g = gi(u), gr = gradJ(u), H = HJ.map(r => r.slice());
+    AG.forEach((a, i) => {
+        gr[0] += mu * a[0] / g[i]; gr[1] += mu * a[1] / g[i];
+        const w = mu / g[i] ** 2;
+        H[0][0] += w * a[0] * a[0]; H[0][1] += w * a[0] * a[1]; H[1][0] += w * a[1] * a[0]; H[1][1] += w * a[1] * a[1];
+    });
+    const det = H[0][0] * H[1][1] - H[0][1] * H[1][0];
+    return [-(H[1][1] * gr[0] - H[0][1] * gr[1]) / det, -(-H[1][0] * gr[0] + H[0][0] * gr[1]) / det];
+};
+const alBorde = (u, d) => Math.min(...AG.map((a, i) => { const ad = a[0] * d[0] + a[1] * d[1]; return ad > 1e-12 ? (BG[i] - a[0] * u[0] - a[1] * u[1]) / ad : Infinity; }));
+const CENTRO = (() => { let u = [0.5, 0.4]; for (let k = 0; k < 40; k++) { const d = newton(u, MU_B); u = [u[0] + Math.min(1, 0.9 * alBorde(u, d)) * d[0], u[1] + Math.min(1, 0.9 * alBorde(u, d)) * d[1]]; } return u; })();
+const PASO_B = (() => {
+    const d = newton(UK, MU_B), g = gradJ(UK), f0 = phi(UK, MU_B);
+    AG.forEach((a, i) => { const gi_ = BG[i] - a[0] * UK[0] - a[1] * UK[1]; g[0] += MU_B * a[0] / gi_; g[1] += MU_B * a[1] / gi_; });
+    let t = 1;
+    while (phi([UK[0] + t * d[0], UK[1] + t * d[1]], MU_B) > f0 + 1e-4 * t * (g[0] * d[0] + g[1] * d[1])) t /= 2;
+    return [UK[0] + t * d[0], UK[1] + t * d[1]];
+})();
+const P0 = phi(CENTRO, MU_B);
+const NIVELES_B = [0.05, 0.15, 0.35, 0.7].map(c => Array.from({ length: 144 }, (_, k) => {
+    const a = 2 * Math.PI * k / 144, d = [Math.cos(a), Math.sin(a)];
+    let lo = 0, hi = alBorde(CENTRO, d) * (1 - 1e-9);
+    for (let it = 0; it < 50; it++) { const r = (lo + hi) / 2; if (phi([CENTRO[0] + r * d[0], CENTRO[1] + r * d[1]], MU_B) < P0 + c) lo = r; else hi = r; }
+    return [CENTRO[0] + lo * d[0], CENTRO[1] + lo * d[1]];
+}));
+const CAMINO = [...TC2D.camino_central.map(c => c.x), TC2D.optimo.x];
 
 // Esquema 2D (el de la lámina siguiente): conjunto, curvas de nivel, paso de descenso, recorte y proyección.
 function Esquema({ fase, l, pub }) {
@@ -93,6 +140,8 @@ function Esquema({ fase, l, pub }) {
     const tP = fase === 1 ? suave(clamp(l / 1.0)) : fase > 1 ? 1 : 0;                 // paso u_k → ũ
     const tR = fase === 1 ? suave(clamp((l - 1.1) / 0.7)) : fase > 1 ? 1 : 0;        // recortar
     const tQ = fase === 2 ? suave(clamp(l / 1.0)) : 0;                               // proyectar
+    const tB = fase === BARRERA ? suave(clamp(l / 1.0)) : 0;                         // barrera: niveles y paso
+    const tC = fase === BARRERA ? suave(clamp((l - 1.0) / 1.2)) : 0;                 // camino central
     const P = q => [sx(q[0]), sy(q[1])];
     const flecha = (a, b, t, color, id, ancho = 3) => {
         const [x1, y1] = P(a), [x2, y2] = P(b);
@@ -139,16 +188,18 @@ function Esquema({ fase, l, pub }) {
             {/* u_k y el paso de descenso */}
             <circle cx={sx(UK[0])} cy={sy(UK[1])} r="7" fill="var(--sl-text)" opacity={t0} />
             <text x={sx(UK[0]) + 12} y={sy(UK[1]) + 26} style={{ ...et, fill: 'var(--sl-text)' }} opacity={t0}>u<tspan dy="6" fontSize={fs - 5}>k</tspan></text>
+            <g opacity={fase === BARRERA ? 0.3 : 1}>
             {tP > 0 && flecha(UK, UT, tP, GRIS, 'rp-g')}
             {tP > 0.8 && (
                 <g style={et}>
                     <text x={sx(0.86) + 10} y={sy(0.62)} style={{ fill: GRIS }}>−ρ∇Ĵ(u<tspan dy="5" fontSize={fs - 6}>k</tspan><tspan dy="-5">)</tspan></text>
                     <circle cx={sx(UT[0])} cy={sy(UT[1])} r="7" fill={PLUMA} stroke="var(--sl-bg)" strokeWidth="1.5" />
-                    <text x={sx(UT[0]) + 12} y={sy(UT[1]) + 8} style={{ fill: PLUMA }}>ũ</text>
+                    <text x={sx(UT[0]) + (fase === BARRERA ? -12 : 12)} y={sy(UT[1]) + 8} textAnchor={fase === BARRERA ? 'end' : 'start'} style={{ fill: PLUMA }}>{fase === BARRERA ? 'ũ: paso sin barrera, fuera' : 'ũ'}</text>
                 </g>
             )}
+            </g>
             {/* recortar a las cotas: queda fuera del lado acoplado */}
-            {tR > 0 && (
+            {tR > 0 && fase < BARRERA && (
                 <g opacity={fase === 2 ? 0.55 : 1}>
                     {flecha(UT, RECORTE, tR, PLUMA, 'rp-p', 2.6)}
                     <circle cx={sx(RECORTE[0])} cy={sy(RECORTE[1])} r="7" fill="none" stroke={PLUMA} strokeWidth="2.6" opacity={tR} />
@@ -166,62 +217,29 @@ function Esquema({ fase, l, pub }) {
                     <text x={sx(PROY[0]) - 16} y={sy(PROY[1]) + 34} textAnchor="end" style={{ ...et, fill: VALIDO }} opacity={tQ}>✓ P(ũ): mueve u₁ y u₂</text>
                 </g>
             )}
+            {/* barrera: curvas de nivel de Ĵ − μ Σ log s_i (μ = 0.1), paso que queda dentro y camino central hasta el óptimo */}
+            {tB > 0 && (
+                <g>
+                    {NIVELES_B.map((pts, k) => (
+                        <path key={k} d={camino(pts)} fill="none" stroke={AGUA} strokeWidth={2.2 - 0.35 * k} strokeOpacity={tB * (0.95 - 0.17 * k)} />
+                    ))}
+                    <path d={`M${sx(CENTRO[0])},${sy(CENTRO[1]) - 10} l9,10 l-9,10 l-9,-10 z`} fill={AGUA} opacity={tB} />
+                    <text x={sx(CENTRO[0]) - 14} y={sy(CENTRO[1]) + 8} textAnchor="end" style={{ ...et, fill: AGUA }} opacity={tB}>◇ mínimo con barrera</text>
+                    {flecha(UK, PASO_B, tB, VALIDO, 'rp-v')}
+                    <circle cx={sx(PASO_B[0])} cy={sy(PASO_B[1])} r="7.5" fill={VALIDO} opacity={tB} />
+                    <text x={sx(PASO_B[0]) - 14} y={sy(PASO_B[1]) + 32} textAnchor="end" style={{ ...et, fill: VALIDO }} opacity={tB}>paso con barrera: dentro</text>
+                </g>
+            )}
+            {tC > 0 && (
+                <g opacity={tC}>
+                    <polyline points={CAMINO.map(q => P(q).join(',')).join(' ')} fill="none" stroke={AGUA} strokeWidth="2.6" strokeDasharray="7 5" />
+                    <circle cx={sx(TC2D.optimo.x[0])} cy={sy(TC2D.optimo.x[1])} r="8" fill={VALIDO} stroke="var(--sl-bg)" strokeWidth="2" />
+                    <text x={sx(TC2D.optimo.x[0]) + 14} y={sy(TC2D.optimo.x[1]) - 14} style={{ ...et, fill: VALIDO }}>● óptimo (μ → 0)</text>
+                </g>
+            )}
             <text x={W - 8} y={H - 6} textAnchor="end" style={{ fontFamily: 'var(--a3-sans)', fontSize: fs - 4, fill: 'var(--sl-muted)' }}>
                 esquema 2D de la lámina siguiente
             </text>
-        </svg>
-    );
-}
-
-// Barrera en una dimensión: minimizar Ĵ(s) = λ·s con s ≥ 0 (óptimo en el borde, multiplicador λ). Con barrera,
-// λs − μ log s tiene su mínimo (◇) en s = μ/λ: es la KKT perturbada λs = μ. Con λ = 1 y μ = 0.1 → 0.02 (μ ← μ/5) el ◇ pasa
-// de 0.1 a 0.02 y, con μ → 0, llega al borde. Lejos del borde la barrera casi no cambia Ĵ; en el borde tiende a +∞.
-const MUS = [0.1, 0.02];
-function Barrera({ fase, l, pub }) {
-    const W = 560, H = 410, L = 100, B = 64, S1 = 0.5, B1 = 0.8;
-    const sx = s => L + s / S1 * (W - L - 24), sy = b => 20 + (B1 - Math.min(b, B1)) / B1 * (H - B - 20);
-    const ej = { fontFamily: 'var(--a3-sans)', fontSize: pub ? 20 : 17, fill: 'var(--sl-muted)' };
-    const ss = Array.from({ length: 160 }, (_, i) => 10 ** (-7 + i * Math.log10(S1 / 1e-7) / 159));
-    const t = fase === BARRERA ? Math.min(1, l / 1.8) : 1;
-    const borde = fase >= BARRERA + 1;
-    return (
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxHeight: 440 }}>
-            <defs>
-                <pattern id="bf-raya" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <line x1="0" y1="0" x2="0" y2="8" stroke={PLUMA} strokeWidth="1.4" strokeOpacity="0.5" />
-                </pattern>
-            </defs>
-            {borde && (
-                <g>
-                    <rect x={L - 44} y={20} width={44} height={sy(0) - 20} fill="url(#bf-raya)" />
-                    <text x={L - 16} y={sy(0) - 6} transform={`rotate(-90 ${L - 16} ${sy(0) - 6})`}
-                          style={{ ...ej, fill: PLUMA }}>cᵢ(u) &lt; 0: paso rechazado</text>
-                </g>
-            )}
-            <line x1={L} x2={W - 20} y1={sy(0)} y2={sy(0)} stroke={GRIS} />
-            <line x1={L} x2={L} y1={16} y2={sy(0)} stroke="var(--sl-text)" strokeWidth="2" />
-            <text x={L + 8} y={34} style={{ ...ej, fill: 'var(--sl-text)' }}>borde: sᵢ = 0</text>
-            {/* Ĵ sola: baja hasta el borde */}
-            <line x1={sx(0)} y1={sy(0)} x2={sx(S1)} y2={sy(S1)} stroke={GRIS} strokeWidth="2" strokeDasharray="6 4" />
-            <text x={sx(0.5)} y={sy(0.5) + 56} textAnchor="end" style={ej}>Ĵ = λ·sᵢ</text>
-            <circle cx={sx(0)} cy={sy(0)} r="6.5" fill={VALIDO} />
-            {MUS.map((mu, k) => {
-                const vis = Math.max(0, Math.min(1, t * 2 - k));
-                if (vis <= 0) return null;
-                const pts = ss.map(s => `${sx(s)},${sy(s - mu * Math.log(s))}`).join(' ');
-                const m = mu, bm = m - mu * Math.log(m);
-                return (
-                    <g key={mu} opacity={vis}>
-                        <polyline points={pts} fill="none" stroke={AGUA} strokeOpacity={1 - 0.35 * k} strokeWidth={2.8 - 0.6 * k} />
-                        <path d={`M${sx(m)},${sy(bm) - 8} l7,8 l-7,8 l-7,-8 z`} fill={AGUA} />
-                        <text x={k ? sx(0.06) : sx(0.12)} y={k ? sy(0.025) : sy(0.47)} style={{ ...ej, fill: AGUA }}>μ = {mu}: ◇ en sᵢ = {mu}</text>
-                    </g>
-                );
-            })}
-            {t > 0.9 && <text x={W - 24} y={sy(0.76)} textAnchor="end" style={{ ...ej, fill: 'var(--sl-text)' }}>Ĵ − μ log sᵢ, μ ← μ/5</text>}
-            <text x={W - 24} y={sy(0.76) + 24} textAnchor="end" style={{ ...ej, fill: VALIDO }}>● óptimo, en el borde</text>
-            {[0, 0.25, 0.5].map(s => <text key={s} x={sx(s)} y={sy(0) + 22} textAnchor="middle" style={ej}>{s}</text>)}
-            <text x={(L + W) / 2} y={H - 18} textAnchor="middle" style={ej}>sᵢ = cᵢ(u): margen hasta el borde i (esquema, λ = 1)</text>
         </svg>
     );
 }
@@ -233,7 +251,7 @@ export default function A3R11({ theme = 'dark', entrada = 1 }) {
     const gris = theme === 'dark' ? '#95A7B6' : '#6E7F8D';     // gris de los rótulos dentro de KaTeX (no acepta variables CSS)
     const F = FASES[fase];
     return (
-        <SlideLayout title="Restricciones: por qué no proyectar" theme={theme} justify="flex-start">
+        <SlideLayout title="Restricciones: proyectar o no salir" theme={theme} justify="flex-start">
             <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-accent)', fontWeight: 600 }}>
                 {fase + 1} · {F.n}
             </p>
@@ -252,7 +270,7 @@ export default function A3R11({ theme = 'dark', entrada = 1 }) {
                     <p style={{ margin: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.42 }}>{pub ? F.p : F.d}</p>
                 </div>
                 <div onClick={() => saltar(fase + 1 < FASES.length ? fase + 1 : 0)} title="clic: siguiente fase" style={{ cursor: 'pointer' }}>
-                    {fase < BARRERA ? <Esquema fase={fase} l={l} pub={pub} /> : <Barrera fase={fase} l={l} pub={pub} />}
+                    <Esquema fase={fase} l={l} pub={pub} />
                 </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${FASES.length}, 1fr)`, gap: 12, marginTop: 'auto', paddingTop: 10 }}>

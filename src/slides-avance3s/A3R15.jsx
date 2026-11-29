@@ -14,7 +14,7 @@ const fmtZ = z => String(Math.round(z)).replace('-', '−');
 const realizado = [
     ['Modelo', <>MRMT con almacenamiento, salida libre y tres regiones inmóviles</>],
     ['Numérica', <>elementos finitos (P2), Euler implícito y esquema por bloques con complemento de Schur</>],
-    ['Adjunto', <>cinco adjuntos; gradiente verificado contra diferencias finitas en la configuración real (un residuo de ~10⁻⁴ en revisión)</>],
+    ['Adjunto', <>cinco adjuntos; gradiente verificado contra diferencias finitas en la configuración real: la diferencia cae como δ²</>],
     ['Optimización', <>{U[0]} iteraciones{U[2] < 1e-4 ? <> hasta <InlineMath math="\chi<10^{-4}" /></> : ''} con bomba y tanque: <InlineMath math="\hat J" /> −{(100 * (1 - U[1] / H[0][1])).toFixed(1)} %,{' '}
         <InlineMath math="z_p" /> de {fmtZ(H[0][3])} a {fmtZ(U[3])} m, con más nitrato en el pozo{U[2] < 1e-4 ? '' : ' (preliminar)'}; la reanudación exacta
         repite la secuencia</>],

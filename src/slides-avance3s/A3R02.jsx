@@ -18,7 +18,7 @@ const generalPub = 'Optimizar caudal y profundidad del pozo con el gradiente adj
 const CONV = BLOQUE.chi < 1e-4, R3 = BLOQUE.consistencia && BLOQUE.consistencia.zp200;
 const objetivos = [
     { t: 'Implementar modelo MRMT (FEniCS)', e: 'rea', nota: <><InlineMath math="S_s=\phi" /> es provisional; el capítulo está en revisión</> },
-    { t: 'Sistema adjunto y gradiente verificado', e: 'rea', nota: 'configuración real: al azar, −∇Ĵ y z_p; residuo ~10⁻⁴ en revisión' },
+    { t: 'Sistema adjunto y gradiente verificado', e: 'rea', nota: 'configuración real: la diferencia con las diferencias finitas cae como δ² (barrido de δ del 29-nov)' },
     { t: 'Optimización del caudal y la profundidad con bomba y tanque', p: 'Optimización con bomba y tanque', e: CONV ? 'rea' : 'des',
       nota: CONV ? `convergió en el iterado ${BLOQUE.nit} (χ < 10⁻⁴); S_s = φ provisional` : `resultado preliminar en el iterado ${BLOQUE.nit}; la corrida sigue hasta χ < 10⁻⁴` },
     { t: 'Frente de Pareto (barrido del peso γ de la calidad)', p: 'Frente de Pareto (barrido de γ)', e: 'pen' },
@@ -80,8 +80,9 @@ export default function A3R02({ theme = 'dark' }) {
                 <p>
                     La derivada direccional del adjunto coincide con el cociente centrado de diferencias finitas en la configuración de la
                     optimización, en tres direcciones: al azar, −∇Ĵ y la profundidad sola (lámina de verificación). En la dirección de{' '}
-                    <InlineMath math="z_p" /> el error baja como <InlineMath math="\delta^2" />; en las otras dos queda un residuo de ~10⁻⁴ que no
-                    depende del paso y que está en revisión (no compromete la optimización: es menor que la tolerancia de χ).
+                    <InlineMath math="z_p" /> el error baja como <InlineMath math="\delta^2" />. En la dirección al azar, el barrido de δ de 0.3 a 10⁻⁴
+                    (29-nov) muestra la caída como <InlineMath math="\delta^2" /> para δ ≤ 10⁻³, hasta un desacuerdo relativo de ~10⁻⁷: el «residuo de
+                    ~10⁻⁴» que se veía con δ = 10⁻² y 3·10⁻³ no era un error del adjunto. Sigue «realizado» y no «completado» por la revisión del capítulo.
                 </p>
                 <h4>Optimización: {CONV ? 'realizada' : 'en desarrollo'}</h4>
                 <p>
