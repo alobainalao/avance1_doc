@@ -33,12 +33,20 @@ export default function A3R07({ theme = 'dark' }) {
                     Video (el procedimiento de las rejillas 3 × 2 de antes): cada panel interpola linealmente el campo P1 a una rejilla regular de 800 × 237
                     puntos, lo pinta con la paleta de la investigación y lo recorta al pentágono del dominio; la figura tiene la relación de aspecto del
                     dominio (3.38) y los ejes no llevan marcas. Escalas lineales, como en los videos de la investigación: <InlineMath math="h" /> en su rango,{' '}
-                    <InlineMath math="|\mathbf u|" /> de 0 al percentil 99 (el máximo está en unos pocos nodos junto al pozo) y una sola escala para{' '}
+                    <InlineMath math="|\mathbf u|" /> de 0 a 4.5·10⁻⁴ m/s (38.9 m/día), la misma escala fija de las rejillas de la versión ampliada (satura
+                    junto al pozo y en la capa superior, así se marca la elipse del pozo), y una sola escala para{' '}
                     <InlineMath math="C_m" /> y las tres <InlineMath math="C_{{\rm im},r}" />, de 0 al máximo de las cuatro, para compararlas en magnitud. Flechas
                     sobre <InlineMath math="|\mathbf u|" />: rejilla de 40 × 13 puntos, largo fijo, solo la dirección de{' '}
                     <InlineMath math="\mathbf u=-K_z(\alpha^2\partial_xh,\partial_zh)" /> con α = 2. Entre dos cuadros guardados el campo se interpola linealmente
                     en el tiempo; el video avanza a 40 h por segundo (30 días en unos 18 s). Al ser un solo video, los seis paneles están sincronizados; ❚❚ lo
                     detiene y el deslizador lleva a cualquier instante.
+                </p>
+                <p>
+                    La elipse del pozo es menor que en las rejillas de la versión ampliada porque allí el caudal es el de referencia, 0.3 m²/s
+                    (experimento MC_malla_conos, <InlineMath math="z_p=-700" /> m, <InlineMath math="\Delta t=5" /> h), y aquí el control inicial de la
+                    optimización, de 0.10 a 0.15 m²/s: con <InlineMath math="|\mathbf u|\approx Q/(2\pi r)" /> la zona con la misma velocidad es unas tres
+                    veces más chica. Comprobado en los datos a t = 15 días (distancia con x/α): aquí, con Q = 0.10 m²/s, <InlineMath math="|\mathbf u|" /> ≈ 18,
+                    10 y 9 m/día a 50, 100 y 200 m del pozo y un abatimiento de 0.17 m; en la ampliada, 59, 34 y 21 m/día y 0.84 m.
                 </p>
                 <p>
                     Lectura: el flujo da <InlineMath math="h" /> y <InlineMath math="\mathbf u" />; el transporte por bloques, <InlineMath math="C_m" /> y las
