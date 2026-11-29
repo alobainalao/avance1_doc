@@ -22,7 +22,7 @@ const fmtE = v => { const e = Math.floor(Math.log10(v)); return `${(v / 10 ** e)
 const texE = v => { const e = Math.floor(Math.log10(Math.abs(v))); return `${(v / 10 ** e).toFixed(4)}\\cdot10^{${e}}`; };
 
 const eqAdj = String.raw`\nabla\hat J(u^0)\cdot d=\sum_{i=1}^{73}\frac{\partial\hat J}{\partial u_i}(u^0)\,d_i`;
-const eqFD = String.raw`e(\delta)=\Big|\frac{\hat J(u^0+\delta d)-\hat J(u^0-\delta d)}{2\delta}-\nabla\hat J(u^0)\cdot d\Big|=\frac{\delta^2}{6}\big|\hat J'''(u^0;d)\big|+\dots=O(\delta^2)`;
+const eqFD = String.raw`e(\delta)=\Big|\frac{\hat J(u^0+\delta d)-\hat J(u^0-\delta d)}{2\delta}-\nabla\hat J(u^0)\cdot d\Big|=O(\delta^2)`;
 
 // pendiente de log e frente a log δ entre puntos consecutivos; régimen asintótico = el tramo final (δ pequeños) en que todas
 // las pendientes están entre 1.5 y 2.5. Resultado del 29-nov: pendiente ≈ 2 para δ ≤ 10⁻³ (1.8, 2.0, 2.1); con δ mayores el
@@ -83,7 +83,7 @@ function Grafica() {
             {AZAR.filter(r => r.delta === 0.01 || r.delta === 0.003).map(r => (
                 <circle key={`v${r.delta}`} cx={sx(r.delta)} cy={sy(r.dif)} r="10" fill="none" stroke="var(--a3-pluma)" strokeWidth="1.6" />
             ))}
-            {AZAR.some(r => r.delta === 0.01) && <text x={sx(0.006)} y={sy(AZAR.find(r => r.delta === 0.01).dif) - 16} textAnchor="middle" style={{ ...eje, fill: 'var(--a3-pluma)' }}>los dos δ del 27-nov</text>}
+            {AZAR.some(r => r.delta === 0.01) && <text x={sx(0.006)} y={sy(AZAR.find(r => r.delta === 0.01).dif) - 26} textAnchor="middle" style={{ ...eje, fill: 'var(--a3-pluma)' }}>los dos δ del 27-nov</text>}
         </svg>
     );
 }
@@ -101,7 +101,7 @@ export default function A3R09({ theme = 'dark' }) {
     const A0 = AZAR.length ? AZAR[0].adjunto : null;
     return (
         <SlideLayout title="Verificación del gradiente: ¿el adjunto da la derivada de Ĵ?" theme={theme} justify="flex-start">
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.05fr) minmax(0, 1fr)', gap: 30, alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: 26, alignItems: 'center' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <Paso n="1" titulo="Proyección del gradiente en una dirección al azar">
                         Un directo y un adjunto dan <InlineMath math="\nabla\hat J(u^0)" />; se proyecta en una dirección <InlineMath math="d" /> al azar de los 73
@@ -109,12 +109,12 @@ export default function A3R09({ theme = 'dark' }) {
                         <Eq math={eqAdj} compacta />
                         {A0 !== null && <>En el control inicial, <InlineMath math={`\\nabla\\hat J(u^0)\\cdot d=${texE(A0)}`} />.</>}
                     </Paso>
-                    <Paso n="2" titulo="Se toma como verdadera y se sustituye en las diferencias finitas">
-                        Si el adjunto es la derivada exacta, la diferencia con el cociente centrado es su error de truncamiento:
-                        <Eq math={eqFD} compacta />
+                    <Paso n="2" titulo="Se toma como verdadera en el cociente centrado">
+                        Si el adjunto es exacto, la diferencia es solo el truncamiento del cociente:
+                        <div style={{ '--a3-fs-ec-compacta': '21px' }}><Eq math={eqFD} compacta /></div>
                     </Paso>
                     <Paso n="3" titulo="Experimento: e(δ) frente a δ">
-                        Dos simulaciones por cada δ. En escala log-log, el decaimiento cuadrático es una recta de pendiente 2.
+                        Dos simulaciones por δ; en log-log, δ² es una recta de pendiente 2.
                     </Paso>
                 </div>
                 <div style={{ minWidth: 0 }}><Grafica /></div>
@@ -124,8 +124,7 @@ export default function A3R09({ theme = 'dark' }) {
                     : AN.asin.length
                         ? <>Para δ ≤ {AN.asin[0].delta}, <InlineMath math="e" /> cae con pendiente {AN.pendAsin.toFixed(1)}: el decaimiento cuadrático, hasta un
                             desacuerdo relativo de {fmtE(AN.asin[AN.asin.length - 1].err)} con δ = {AN.asin[AN.asin.length - 1].delta}. El adjunto es la derivada
-                            del <InlineMath math="\hat J" /> discreto. Con δ mayores el cociente ya no sigue δ²: por eso los dos pasos del 27-nov parecían un
-                            residuo de ~10⁻⁴.</>
+                            del <InlineMath math="\hat J" /> discreto. Los dos δ del 27-nov caían donde el cociente ya no sigue δ².</>
                         : <>El barrido no muestra todavía un tramo de pendiente 2.</>}
                 <span className="a3-completa"> Verifica las derivadas, no el error de la malla ni del paso de tiempo.</span>
             </p>

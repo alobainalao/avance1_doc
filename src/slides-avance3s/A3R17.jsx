@@ -30,7 +30,7 @@ const ult = h => h[h.length - 1];
 const fz = z => z.toFixed(1).replace('-', '−');
 
 function Panel({ p }) {
-    const W = 600, H = 250, L = 64, R = 14, T = 12, B = 40;
+    const W = 600, H = 232, L = 64, R = 14, T = 12, B = 40;
     const corr = Object.entries(p.d).filter(([, v]) => v && v.historia && v.historia.length);
     const xmax = Math.max(...corr.map(([, v]) => ult(v.historia)[0]));
     const sx = i => L + (W - L - R) * (i - 1) / Math.max(1, xmax - 1);

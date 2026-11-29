@@ -227,7 +227,7 @@ function Esquema({ fase, l, pub }) {
                     <text x={sx(CENTRO[0]) - 14} y={sy(CENTRO[1]) + 8} textAnchor="end" style={{ ...et, fill: AGUA }} opacity={tB}>◇ mínimo con barrera</text>
                     {flecha(UK, PASO_B, tB, VALIDO, 'rp-v')}
                     <circle cx={sx(PASO_B[0])} cy={sy(PASO_B[1])} r="7.5" fill={VALIDO} opacity={tB} />
-                    <text x={sx(PASO_B[0]) - 14} y={sy(PASO_B[1]) + 32} textAnchor="end" style={{ ...et, fill: VALIDO }} opacity={tB}>paso con barrera: dentro</text>
+                    <text x={sx(UK[0]) + 10} y={sy(UK[1]) + 58} textAnchor="middle" style={{ ...et, fill: VALIDO }} opacity={tB}>paso con barrera: dentro</text>
                 </g>
             )}
             {tC > 0 && (
