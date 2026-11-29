@@ -8,7 +8,7 @@ import { CAMPOS } from './camposBloque.js';
 import { tanque } from './bloque.js';
 
 // Optimización del modelo MRMT por bloques (versión simplificada; sustituye a los resultados por modelo de
-// slides-avance3, A3D14 y A3D15): serie 33 (z_p⁰ = −600 m, demanda promediada por paso, γ = 1, iterados admisibles),
+// slides-avance3, A3D14 y A3D15): serie 34, antes la 33 (z_p⁰ = −600 m, demanda promediada por paso, γ = 1, iterados admisibles),
 // iterados aceptados de mrmt_block_progreso.jsonl y su continuación (BLOQUE.historia: [nit, Ĵ, χ, z_p]); caudal inicial y
 // último, cota de la bomba Q̄_n (OPT.cota) y tanque S_n de la recurrencia (bloque.js). Términos de Ĵ de las simulaciones
 // de exportar_simplificada.py (CAMPOS.inicial y CAMPOS.optimo) cuando existen. 28-nov-2026: serie 34 (carga en P2, parada
@@ -138,8 +138,10 @@ export default function A3R13({ theme = 'dark' }) {
                         máx |Δx| = {difR2 === 0 ? '0 exacto' : sci(difR2)}: la secuencia de iterados es reproducible. </>}
                     {R3 && <>El <b>arranque en −200 m</b> (mismos caudales iniciales) {R3.chi < 1e-4 ? `convergió con χ < 10⁻⁴ en la iteración ${R3.nit}` : `va en la iteración ${R3.nit}`}:
                         Ĵ = {R3.J.toFixed(5)}, z_p = {fmtZ(R3.zp)} m, frente a Ĵ = {U[1].toFixed(5)} y z_p = {fmtZ(U[3])} m de la principal
-                        ({(100 * Math.abs(U[1] - R3.J) / R3.J).toFixed(3)} % en Ĵ y {Math.abs(U[3] - R3.zp).toFixed(1)} m en z_p). A escala de un metro, Ĵ casi no
-                        depende de z_p (el barrido con la carga en P2 da Ĵ'' ≈ 3·10⁻⁶ /m²): la diferencia en Ĵ viene de los caudales.</>}
+                        ({(100 * Math.abs(U[1] - R3.J) / R3.J).toFixed(4)} % en Ĵ y {Math.abs(U[3] - R3.zp).toFixed(1)} m en z_p). A escala de un metro, Ĵ casi no
+                        depende de z_p: el barrido con la carga en P2 da Ĵ'' ≈ 3·10⁻⁶ /m², así que {Math.abs(U[3] - R3.zp).toFixed(1)} m mueven Ĵ unos{' '}
+                        {sci(0.5 * 3.3e-6 * (U[3] - R3.zp) ** 2)}, del orden de la diferencia observada ({sci(Math.abs(U[1] - R3.J))}).
+                        {Math.abs(U[3] - R3.zp) > 1 && <> En z_p la diferencia supera por poco el criterio de 1 m fijado en el diseño de la serie; en Ĵ cumple el de 10⁻³ con holgura.</>}</>}
                 </p>
             </Notas>
         </SlideLayout>

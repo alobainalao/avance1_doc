@@ -85,7 +85,7 @@ export default function A3R14({ theme = 'dark' }) {
                     </p>
                     <p style={{ margin: 0, fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)' }}>
                         <span style={{ color: GRIS, fontWeight: 600 }}>━</span> control inicial · <span style={{ fontWeight: 600 }}>━</span> último iterado
-                        (iterado {BLOQUE.nit}, preliminar)
+                        (iterado {BLOQUE.nit}{BLOQUE.chi < 1e-4 ? ', χ < 10⁻⁴' : ', preliminar'})
                     </p>
                 </div>
             </div>

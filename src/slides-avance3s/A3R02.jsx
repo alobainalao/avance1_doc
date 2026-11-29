@@ -10,16 +10,19 @@ import { BLOQUE } from './optimoBloque.js';
 // 28-nov-2026: cinco objetivos (el de la discretización se funde con el del modelo); los dos primeros, «Realizado».
 // Términos del estado (sin «hecho»): completado = terminado y verificado; realizado = terminado, pendiente de la revisión
 // del documento o de un parámetro provisional; en desarrollo = en marcha, con resultados preliminares; pendiente = sin
-// empezar. Al cerrar la serie 34 (parada por χ < 10⁻⁴), revisar la fila 3.
+// empezar. Fila 3 según BLOQUE.chi: «Realizado» cuando la corrida principal de la serie 34 cumple χ < 10⁻⁴ (29-nov-2026,
+// iterado 176; S_s = φ sigue provisional), «En desarrollo» mientras no.
 const general = 'Formular, resolver numéricamente y optimizar el bombeo de un pozo (caudal y profundidad) con un modelo de transferencia de masa multitasa (MRMT), discretizado por elementos finitos, resuelto por bloques y con el gradiente adjunto.';
 const generalPub = 'Optimizar caudal y profundidad del pozo con el gradiente adjunto del modelo MRMT por bloques (elementos finitos).';
 
+const CONV = BLOQUE.chi < 1e-4, R3 = BLOQUE.consistencia && BLOQUE.consistencia.zp200;
 const objetivos = [
     { t: 'Implementar modelo MRMT (FEniCS)', e: 'rea', nota: <><InlineMath math="S_s=\phi" /> es provisional; el capítulo está en revisión</> },
     { t: 'Sistema adjunto y gradiente verificado', e: 'rea', nota: 'configuración real: al azar, −∇Ĵ y z_p; residuo ~10⁻⁴ en revisión' },
-    { t: 'Optimización del caudal y la profundidad con bomba y tanque', p: 'Optimización con bomba y tanque', e: 'des', nota: `resultado preliminar en el iterado ${BLOQUE.nit}; la corrida sigue hasta χ < 10⁻⁴` },
+    { t: 'Optimización del caudal y la profundidad con bomba y tanque', p: 'Optimización con bomba y tanque', e: CONV ? 'rea' : 'des',
+      nota: CONV ? `convergió en el iterado ${BLOQUE.nit} (χ < 10⁻⁴); S_s = φ provisional` : `resultado preliminar en el iterado ${BLOQUE.nit}; la corrida sigue hasta χ < 10⁻⁴` },
     { t: 'Frente de Pareto (barrido del peso γ de la calidad)', p: 'Frente de Pareto (barrido de γ)', e: 'pen' },
-    { t: 'Artículo de optimización', e: 'des', nota: 'borrador; faltan los resultados definitivos' },
+    { t: 'Artículo de optimización', e: 'des', nota: CONV ? 'borrador; faltan los resultados de la serie 34' : 'borrador; faltan los resultados definitivos' },
 ];
 const cfg = {
     com: { m: 'com', label: 'Completado' },
@@ -51,9 +54,15 @@ export default function A3R02({ theme = 'dark' }) {
             </div>
             <p style={{ margin: '16px 0 0', padding: '2px 0 2px 12px', borderLeft: '3px solid var(--a3-pluma)', fontFamily: 'var(--a3-sans)',
                         fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)', lineHeight: 1.35 }}>
-                <span className="a3-completa">Estado al 28 de noviembre de 2026. La optimización del modelo por bloques sigue hasta cumplir el criterio
-                    de parada; sus resultados son preliminares.</span>
-                <span className="a3-publica">Estado al 28 de noviembre de 2026; la optimización sigue en curso.</span>
+                {CONV ? <>
+                    <span className="a3-completa">Estado al 29 de noviembre de 2026. La optimización del modelo por bloques cumplió el criterio de parada
+                        (<InlineMath math="\chi<10^{-4}" />); faltan el frente de Pareto y llevar los resultados a la tesis y al artículo.</span>
+                    <span className="a3-publica">Estado al 29 de noviembre de 2026; la optimización convergió.</span>
+                </> : <>
+                    <span className="a3-completa">Estado al 28 de noviembre de 2026. La optimización del modelo por bloques sigue hasta cumplir el criterio
+                        de parada; sus resultados son preliminares.</span>
+                    <span className="a3-publica">Estado al 28 de noviembre de 2026; la optimización sigue en curso.</span>
+                </>}
             </p>
             <Notas titulo="Estado de los objetivos: criterio">
                 <p>
@@ -74,12 +83,22 @@ export default function A3R02({ theme = 'dark' }) {
                     <InlineMath math="z_p" /> el error baja como <InlineMath math="\delta^2" />; en las otras dos queda un residuo de ~10⁻⁴ que no
                     depende del paso y que está en revisión (no compromete la optimización: es menor que la tolerancia de χ).
                 </p>
-                <h4>Optimización: en desarrollo</h4>
+                <h4>Optimización: {CONV ? 'realizada' : 'en desarrollo'}</h4>
                 <p>
                     Iterado {BLOQUE.nit}: <InlineMath math={`z_p=${String(BLOQUE.zp.toFixed(1)).replace('-', '-')}`} /> m,{' '}
                     <InlineMath math={`\\hat J=${BLOQUE.J.toFixed(4)}`} />, <InlineMath math={`\\chi=${BLOQUE.chi.toExponential(1).replace('e', '\\cdot10^{') + '}'}`} />.
-                    La corrida principal continúa hasta <InlineMath math="\chi<10^{-4}" />; las pruebas de consistencia (arranque en −200 m y
-                    reanudación exacta desde la iteración 25) acompañan a la principal.
+                    {CONV ? <>
+                        La corrida principal se detuvo por <InlineMath math="\chi<10^{-4}" />, no por un tope de iteraciones. La reanudación exacta desde
+                        la iteración 25 repite la misma secuencia hasta el mismo óptimo (diferencia 0).
+                        {R3 && <> El arranque en −200 m también convergió (iterado {R3.nit}): <InlineMath math={`\hat J=${R3.J.toFixed(5)}`} /> y{' '}
+                            <InlineMath math={`z_p=${R3.zp.toFixed(1)}`} /> m, a {Math.abs(BLOQUE.zp - R3.zp).toFixed(1)} m de la principal y{' '}
+                            {(100 * Math.abs(BLOQUE.J - R3.J) / R3.J).toFixed(4)} % en <InlineMath math="\hat J" />: <InlineMath math="\hat J" /> casi no
+                            distingue <InlineMath math="z_p" /> a escala de un metro.</>}
+                        {' '}Sigue «realizada» y no «completada» porque <InlineMath math="S_s=\phi" /> es provisional.
+                    </> : <>
+                        La corrida principal continúa hasta <InlineMath math="\chi<10^{-4}" />; las pruebas de consistencia (arranque en −200 m y
+                        reanudación exacta desde la iteración 25) acompañan a la principal.
+                    </>}
                 </p>
             </Notas>
         </SlideLayout>
