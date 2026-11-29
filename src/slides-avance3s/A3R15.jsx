@@ -12,10 +12,11 @@ const fmtZ = z => String(Math.round(z)).replace('-', '−');
 
 const realizado = [
     ['Modelo', <>MRMT con almacenamiento, salida libre y tres regiones inmóviles</>],
-    ['Numérica', <>elementos finitos (P1/P2), Euler implícito y esquema por bloques con complemento de Schur</>],
-    ['Adjunto', <>cinco adjuntos; gradiente verificado contra diferencias finitas (en la dirección de <InlineMath math="z_p" />, un residuo en revisión)</>],
+    ['Numérica', <>elementos finitos (P2), Euler implícito y esquema por bloques con complemento de Schur</>],
+    ['Adjunto', <>cinco adjuntos; gradiente verificado contra diferencias finitas en la configuración real (un residuo de ~10⁻⁴ en revisión)</>],
     ['Optimización', <>{U[0]} iteraciones con bomba y tanque: <InlineMath math="\hat J" /> −{(100 * (1 - U[1] / H[0][1])).toFixed(1)} %,{' '}
-        <InlineMath math="z_p" /> de {fmtZ(H[0][3])} a {fmtZ(U[3])} m, con más nitrato en el pozo (preliminar)</>],
+        <InlineMath math="z_p" /> de {fmtZ(H[0][3])} a {fmtZ(U[3])} m, con más nitrato en el pozo{U[2] < 1e-4 ? '' : ' (preliminar)'}; la reanudación exacta
+        repite la secuencia</>],
 ];
 const proyectado = [
     ['Modelo multitasa', <>almacenamiento <InlineMath math="S_s" /> realista; sensibilidad a <InlineMath math="\eta_r" /> y <InlineMath math="\tau_r" />; orden en el tiempo del esquema por bloques</>],
@@ -50,8 +51,9 @@ export default function A3R15({ theme = 'dark' }) {
             </p>
             <Notas titulo="Pendientes concretos">
                 <ul>
-                    <li>La corrida principal por bloques sigue hasta 100 iteraciones; las pruebas desde −200 m y desde el iterado 25 terminan cerca, pero no
-                        en el mismo punto.</li>
+                    <li>{U[2] < 1e-4 ? 'La corrida principal por bloques convergió (χ < 10⁻⁴)' : 'La corrida principal por bloques sigue hasta χ < 10⁻⁴'}; la
+                        reanudación exacta desde la iteración 25 repite sus iterados y el arranque en −200 m llega a la misma profundidad a menos de 1.5 m, con
+                        Ĵ a menos del 0.01 %.</li>
                     <li><InlineMath math="S_s=\phi" /> es una elección numérica provisional; su efecto en el óptimo no se ha medido.</li>
                     <li>El esquema por bloques con <InlineMath math="\theta_C=1" /> es de orden uno y el peso <InlineMath math="1-2\kappa_1" /> de la región 1 es
                         negativo con <InlineMath math="\Delta t=10" /> h: está pendiente elegir <InlineMath math="\theta_C" />.</li>

@@ -5,10 +5,12 @@ import { Eq, Cita } from '../slides-avance3/ui.jsx';
 import { useFases, reducida, suave } from '../slides-avance3/anim.js';
 import { usePublica, Notas } from '../slides-avance3/version.jsx';
 
-// Versión simplificada (copia de slides-avance3/A3D13.jsx, resumida a cuatro fases: proyectar, solo cotas, con el tanque y
-// barrera; las de «cerca del borde» y «el algoritmo» pasan a la lámina siguiente). Mensaje: el número de restricciones y la
-// necesidad de no salir de U_ad motivan la región de confianza con barrera (Byrd, Hribar y Nocedal, 1999: el método
-// tr_interior_point de trust-constr). Tiempo de la proyección medido el 26-nov-2026 sobre la serie 33 (SLSQP, 73
+// Versión simplificada (copia de slides-avance3/A3D13.jsx). Revisión del 28-nov-2026: cuatro fases que responden a las
+// primeras preguntas del método —¿de dónde se parte? (punto inicial), ¿qué dice el gradiente?, ¿qué papel tienen las
+// restricciones? (el tanque acopla: proyectar no es recortar) y ¿cómo interviene la barrera?—, cada una con una ecuación, la
+// figura y una explicación breve; el detalle va en las notas de la versión de estudio. Mensaje: el número de restricciones y
+// la necesidad de no salir de U_ad motivan la región de confianza con barrera (Byrd, Hribar y Nocedal, 1999: el método
+// tr_interior_point de trust-constr), que la lámina siguiente recorre paso a paso. Tiempo de la proyección medido el 26-nov-2026 sobre la serie 33 (SLSQP, 73
 // variables): 0.01–12 s, media 2.1 s por iteración.
 // Por qué la optimización usa región de confianza con puntos interiores (tesis, Cap. III §algoritmo de optimización;
 // Nocedal y Wright 2006, caps. 4 y 19): la proyección sobre U_ad no es explícita cuando el tanque acopla los pasos.
@@ -21,10 +23,9 @@ import { usePublica, Notas } from '../slides-avance3/version.jsx';
 const M = (t) => <InlineMath math={t} />;
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)', GRIS = 'var(--a3-estrato)';
 
-const eqProy = String.raw`P_{\mathcal U_{ad}}(\tilde u)=\arg\min_{u\in\mathcal U_{ad}}\ \tfrac12\,\|u-\tilde u\|^2,\qquad
-\tilde u=u_k-\rho_k\nabla\hat J(u_k)`;
-const eqCaja = String.raw`\begin{aligned}P(\tilde u)_n&=\underbrace{\min\{\overline Q_n,\ \overbrace{\max\{0,\ \tilde Q_n\}}^{\text{lo negativo sube a }0}\}}_{\text{lo que pasa de }\overline Q_n\text{ baja a }\overline Q_n},\qquad n=1,\dots,72\\[2pt]
-P(\tilde u)_{73}&=\min\{z_{\max},\ \max\{z_{\min},\ \tilde z_p\}\}\end{aligned}`;
+const eqInicio = String.raw`u^0=(Q^0_1,\dots,Q^0_{72},\,z_p^0)\in\mathcal U_{ad},\qquad Q^0_n:\ \text{bombeo estándar},\quad z_p^0=-600\ \mathrm m`;
+const eqGrad = String.raw`\nabla\hat J(u^0)=\frac{\partial J}{\partial u}+\Big(\frac{\partial R}{\partial u}\Big)^{\!\top}\psi\ \in\mathbb R^{73},\qquad
+\hat J(u^0+\varepsilon d)\approx\hat J(u^0)+\varepsilon\,\nabla\hat J(u^0)\cdot d`;
 // gris de las etiquetas dentro de KaTeX (no acepta variables CSS): el de --a3-estrato en cada tema
 const eqTanque = g => String.raw`\begin{aligned}P_{\mathcal U_{ad}}(\tilde u)=\arg\min_{u}\ &\tfrac12\|u-\tilde u\|^2\\
 \text{s.a.}\ \ &0\le Q_n\le\overline Q_n,\ \ z_{\min}\le z_p\le z_{\max}&&\textcolor{${g}}{\text{cotas: }146}\\
@@ -33,30 +34,32 @@ const eqTanque = g => String.raw`\begin{aligned}P_{\mathcal U_{ad}}(\tilde u)=\a
 const eqBarrera = String.raw`\min_{u,\ \mathbf s>0}\ \hat J(u)-\mu\sum_i\log s_i\quad\text{s.a.}\quad \mathbf c(u)-\mathbf s=0`;
 
 const FASES = [
-    { n: 'Proyectar', dur: 2.0, eq: () => eqProy,
-      p: <>Un paso de descenso da el punto de prueba {M('\\tilde u')}, que puede salir de {M('\\mathcal U_{ad}')}. Proyectar es
-          devolverlo al punto admisible más cercano.</>,
-      d: <>{M('u=(Q_1,\\dots,Q_{72},z_p)\\in\\mathbb R^{73}')} es el control. El paso de descenso da el punto de
-          prueba {M('\\tilde u')}, que puede violar las restricciones (en la figura, un caudal negativo). La proyección elige, entre
-          todos los {M('u\\in\\mathcal U_{ad}')}, el más cercano a {M('\\tilde u')}: {M('\\tilde u')} es el dato y {M('u')} la
-          incógnita. Los dos son vectores de {M('\\mathbb R^{73}')}, no espacios de funciones. El gradiente proyectado avanza
-          con {M('u_{k+1}=P_{\\mathcal U_{ad}}(\\tilde u)')}.</> },
-    { n: 'Solo cotas', dur: 1.6, eq: () => eqCaja,
-      p: <>Con solo cotas, cada componente se recorta por separado: {M('\\max')} sube a 0 lo negativo y {M('\\min')} baja
-          a {M('\\overline Q_n')} lo que lo pasa.</>,
-      d: <>{M('\\max\\{0,\\tilde Q_n\\}')} sube a 0 un caudal negativo; {M('\\min\\{\\overline Q_n,\\cdot\\}')} baja a{' '}
-          {M('\\overline Q_n')} uno que supera la disponibilidad de la bomba; si {M('0\\le\\tilde Q_n\\le\\overline Q_n')}, no
-          cambia. Igual con {M('z_p')} en {M('[z_{\\min},z_{\\max}]')}. Como {M('\\tfrac12\\|u-\\tilde u\\|^2')} es una suma de
-          términos de una sola componente y cada cota toca una sola, el problema se separa en 73 problemas de una variable:
-          recortar es la proyección exacta y cuesta 73 comparaciones.</> },
-    { n: 'Con el tanque', dur: 2.4, eq: g => eqTanque(g),
-      p: <>El nivel {M('S_n')} suma todos los caudales anteriores: recortar un {M('Q_n')} puede vaciar el tanque después.
-          Proyectar es un problema cuadrático con 360 desigualdades (144 del tanque) en cada paso.</>,
+    { n: 'Punto inicial', dur: 1.2, eq: () => eqInicio,
+      p: <>Se parte de un control admisible: el bombeo estándar en los 72 pasos y el pozo a −600 m, llevado al interior de{' '}
+          {M('\\mathcal U_{ad}')} (ningún margen nulo).</>,
+      d: <>{M('u=(Q_1,\\dots,Q_{72},z_p)\\in\\mathbb R^{73}')} es el control. El punto inicial es el bombeo estándar de la configuración (caudal
+          que cubre la demanda) con {M('z_p^0=-600')} m; como el método es de puntos interiores, se lleva al interior de{' '}
+          {M('\\mathcal U_{ad}')} (se aparta de las cotas y del tanque un margen pequeño, <code>--factible</code>). En la figura, el esquema
+          con dos pasos de tiempo y caudales normalizados {M('q_n=Q_n/\\overline Q_n')}: el cuadrado son las cotas de la bomba.</> },
+    { n: 'Gradiente', dur: 1.6, eq: () => eqGrad,
+      p: <>{M('\\nabla\\hat J(u^0)')} tiene 73 componentes: cuánto cambia {M('\\hat J')} por unidad de cada caudal y de la profundidad.{' '}
+          {M('-\\nabla\\hat J')} es la dirección en que {M('\\hat J')} baja más deprisa; lo da una resolución adjunta.</>,
+      d: <>El gradiente es la aproximación lineal de {M('\\hat J')} alrededor de {M('u^0')}: cada componente dice cuánto sube{' '}
+          {M('\\hat J')} por unidad de {M('Q_n')} [1/(m²/s)] o de {M('z_p')} [1/m]. Sale de una simulación directa y una adjunta (láminas
+          anteriores), no de 73 perturbaciones. {M('-\\nabla\\hat J')} es perpendicular a la curva de nivel y apunta hacia donde{' '}
+          {M('\\hat J')} decrece más rápido; pero no es todavía el paso: la dirección y la longitud del paso se deciden con las
+          restricciones y con la curvatura (lámina siguiente). En la figura, la flecha desde {M('u^0')}.</> },
+    { n: 'Restricciones', dur: 2.4, eq: g => eqTanque(g),
+      p: <>Un paso de descenso puede salir de {M('\\mathcal U_{ad}')}. Devolverlo no es recortar: el nivel del tanque {M('S_n')} suma
+          todos los caudales anteriores, así que recortar un {M('Q_n')} puede vaciarlo después. Proyectar es un problema cuadrático con 360
+          desigualdades.</>,
       d: <>{M('S_n(u)=S_0+V_s\\Delta t\\sum_{k\\le n}Q_k-\\sum_{k\\le n}d_k')}. {M('S_n\\ge0')}: el tanque no se vacía y la
           demanda queda cubierta; {M('S_n\\le S_{\\max}')}: no se desborda; ciclo: en cada ventana de {M('N_w=3')} pasos la bomba
-          trabaja a lo más la fracción {M('f_d')}. Cada {M('S_n')} contiene {M('Q_1,\\dots,Q_n')}: en la figura, recortar deja el
-          tanque vacío y la proyección verdadera mueve los dos caudales. Sigue siendo convexo, con solución única, pero se
-          resuelve de forma iterativa, y el gradiente proyectado lo necesitaría en cada iteración.</> },
+          trabaja a lo más la fracción {M('f_d')}. Cada {M('S_n')} contiene {M('Q_1,\\dots,Q_n')}: en la figura, el punto de prueba{' '}
+          {M('\\tilde u=u_k-\\rho\\nabla\\hat J')} cae fuera; recortar deja el tanque vacío y la proyección verdadera{' '}
+          {M('P_{\\mathcal U_{ad}}(\\tilde u)')} mueve los dos caudales. Es convexa, con solución única, pero se resuelve de forma iterativa
+          (un problema cuadrático con 360 desigualdades) y el gradiente proyectado la necesitaría en cada iteración y en cada punto de
+          prueba. Por eso el método no proyecta: lleva las restricciones dentro del problema con una barrera.</> },
     { n: 'Barrera', dur: 2.4, eq: () => null,
       p: <>{M('s_i=c_i(u)')} es el margen hasta el borde {M('i')}. {M('-\\mu\\log s_i')} crece sin cota cuando el margen se
           anula: el iterado no cruza el borde. El mínimo con barrera (◇) queda a {M('\\mu/\\lambda')} del borde; al
@@ -91,7 +94,8 @@ function Proyeccion({ fase, l, pub }) {
     const X = q => x0 + q * a, Y = q => y0 - q * a;
     const ej = { fontFamily: 'var(--a3-sans)', fontSize: pub ? 20 : 17, fill: 'var(--sl-muted)' };
     const tanque = fase >= 2, ft = fase === 2 ? suave(Math.min(1, l / 1.2)) : 1;
-    const f0 = fase === 0 ? suave(Math.min(1, l / 1.4)) : 1;
+    const f0 = fase === 0 ? 0 : fase === 1 ? suave(Math.min(1, l / 1.4)) : 1;      // flecha −∇Ĵ desde u⁰
+    const prueba = fase >= 2;                                                       // ũ, recortar y la proyección
     const flecha = (p, q, t, color, id) => (
         <line x1={X(p[0])} y1={Y(p[1])} x2={X(p[0] + t * (q[0] - p[0]))} y2={Y(p[1] + t * (q[1] - p[1]))}
               stroke={color} strokeWidth="2.6" markerEnd={t > 0.2 ? `url(#${id})` : undefined} />
@@ -131,26 +135,26 @@ function Proyeccion({ fase, l, pub }) {
                 </g>
             )}
             <text x={X(0.42)} y={Y(0.86)} textAnchor="middle" style={{ ...ej, fill: 'var(--sl-text)' }}>
-                {tanque ? <>𝒰<tspan baselineShift="sub" fontSize="0.75em">ad</tspan></> : 'cotas'}
+                <>𝒰<tspan baselineShift="sub" fontSize="0.75em">ad</tspan>{tanque ? '' : ' (cotas)'}</>
             </text>
             {/* paso de descenso: u_k → ũ */}
             <circle cx={X(UK[0])} cy={Y(UK[1])} r="6" fill="var(--sl-text)" />
-            <text x={X(UK[0]) + 10} y={Y(UK[1]) - 8} style={{ ...ej, fill: 'var(--sl-text)' }}>uₖ</text>
-            {flecha(UK, UT, f0, GRIS, 'pf-g')}
-            {f0 > 0.6 && <text x={X(0.34)} y={Y(0.47) - 6} textAnchor="middle" style={ej}>−ρ∇Ĵ</text>}
-            {f0 > 0.95 && (
+            <text x={X(UK[0]) + 10} y={Y(UK[1]) - 8} style={{ ...ej, fill: 'var(--sl-text)' }}>{prueba ? 'uₖ' : 'u⁰'}</text>
+            {flecha(UK, UT, prueba ? 1 : 0.62 * f0, GRIS, 'pf-g')}
+            {f0 > 0.6 && <text x={X(0.34)} y={Y(0.47) - 6} textAnchor="middle" style={ej}>{prueba ? '−ρ∇Ĵ' : '−∇Ĵ(u⁰)'}</text>}
+            {prueba && (
                 <g>
                     <circle cx={X(UT[0])} cy={Y(UT[1])} r="6" fill={PLUMA} />
                     <text x={X(UT[0]) - 4} y={Y(UT[1]) + 26} textAnchor="middle" style={{ ...ej, fill: PLUMA }}>ũ</text>
                 </g>
             )}
             {/* recortar: proyección sobre la caja */}
-            {f0 > 0.95 && (
+            {prueba && (
                 <g>
                     {flecha(UT, RECORTE, fase === 0 ? Math.min(1, Math.max(0, (l - 1.4) / 0.5)) : 1, tanque ? PLUMA : VALIDO, tanque ? 'pf-p' : 'pf-v')}
                     <circle cx={X(RECORTE[0])} cy={Y(RECORTE[1])} r="6" fill={tanque ? 'none' : VALIDO} stroke={tanque ? PLUMA : VALIDO} strokeWidth="2.4" />
                     <text x={X(RECORTE[0]) + 12} y={Y(RECORTE[1]) + 6} style={{ ...ej, fill: tanque ? PLUMA : VALIDO }}>
-                        {tanque ? '✗ recortar' : fase === 1 ? 'recortar: Q₁ → 0, Q₂ igual' : 'P(ũ)'}
+                        {tanque ? '✗ recortar' : 'P(ũ)'}
                     </text>
                 </g>
             )}
@@ -232,13 +236,13 @@ export default function A3R11({ theme = 'dark', entrada = 1 }) {
     const eq = F.eq(gris);
     const tira = fase >= BARRERA;
     return (
-        <SlideLayout title="Restricciones: por qué no proyectar" theme={theme} justify="flex-start">
+        <SlideLayout title="Optimización con restricciones: inicio, gradiente y barrera" theme={theme} justify="flex-start">
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.12fr) minmax(0, 0.88fr)', gap: 30, alignItems: 'start' }}>
                 <div>
                     <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-accent)', fontWeight: 600 }}>
                         {fase + 1} · {F.n}
                     </p>
-                    <div style={{ '--a3-fs-ec-compacta': pub ? (fase === 2 ? '20px' : '24px') : '22px', minHeight: fase < BARRERA && !pub ? 150 : 0 }}>
+                    <div style={{ '--a3-fs-ec-compacta': pub ? (fase === 2 ? '20px' : '23px') : '21px', minHeight: fase < BARRERA && !pub ? 150 : 0 }}>
                         {eq ? <Eq math={eq} compacta /> : <Eq math={eqBarrera} id="barrera" compacta />}
                     </div>
                     {fase >= BARRERA && (
@@ -256,7 +260,7 @@ export default function A3R11({ theme = 'dark', entrada = 1 }) {
 
             <div style={{ marginTop: 10, opacity: tira ? 1 : 0.32, transition: 'opacity 0.5s' }}>
                 <p style={{ margin: '0 0 6px', fontSize: 'var(--a3-fs-seccion)', color: 'var(--sl-accent)' }}>
-                    Por eso: región de confianza con barrera <Cita k="byrd1999interior" />, sin proyectar
+                    El método: región de confianza con barrera <Cita k="byrd1999interior" />, sin proyectar (lámina siguiente)
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }}>
                     {pasos.map(([t, d], i) => {

@@ -78,8 +78,8 @@ const registry = [
     },
     {
         id: 'avance3s-completa',
-        label: 'Avance 3 · simplificada · completa',
-        subtitle: 'Sem 3 · simplificada, con toda la explicación',
+        label: 'Avance 3 · simplificada · estudio',
+        subtitle: 'Sem 3 · versión personal, con toda la explicación y notas',
         date: 'Enero 2027',
         slides: avance3sVisibles,
         deckClass: 'deck-a3 deck-a3s',
@@ -87,7 +87,6 @@ const registry = [
         ecuaciones: numerarEcuaciones(avance3sVisibles),
         sections: avance3sSecciones,
         available: true,
-        oculta: true,
     },
     {
         id: 'avance4',

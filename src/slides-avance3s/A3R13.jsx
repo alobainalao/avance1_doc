@@ -11,7 +11,8 @@ import { tanque } from './bloque.js';
 // slides-avance3, A3D14 y A3D15): serie 33 (z_p⁰ = −600 m, demanda promediada por paso, γ = 1, iterados admisibles),
 // iterados aceptados de mrmt_block_progreso.jsonl y su continuación (BLOQUE.historia: [nit, Ĵ, χ, z_p]); caudal inicial y
 // último, cota de la bomba Q̄_n (OPT.cota) y tanque S_n de la recurrencia (bloque.js). Términos de Ĵ de las simulaciones
-// de exportar_simplificada.py (CAMPOS.inicial y CAMPOS.optimo) cuando existen. Resultado preliminar: la corrida sigue.
+// de exportar_simplificada.py (CAMPOS.inicial y CAMPOS.optimo) cuando existen. 28-nov-2026: serie 34 (carga en P2, parada
+// solo por χ < 10⁻⁴); el pie resume las pruebas de consistencia R2 (reanudación exacta) y R3 (arranque en −200 m).
 const H = BLOQUE.historia, U = H[H.length - 1];
 const DIAS = OPT.dt / 86400, NQ = BLOQUE.Q.length;
 const S_INI = tanque(BLOQUE.Q0), S_OPT = tanque(BLOQUE.Q);
@@ -33,6 +34,7 @@ function Grafica({ titulo, series, xlab, xr, yr, log, ticksX, ticksY, refs = [],
     }).join(' ');
     return (
         <svg viewBox={`0 0 ${W} ${alto}`} style={{ width: '100%', display: 'block' }}>
+            <defs><clipPath id={`a3r13-${titulo.length}-${W}`}><rect x={L} y={T - 4} width={W - L - R} height={alto - B - T + 4} /></clipPath></defs>
             <text x={L} y={15} style={{ ...eje, fill: 'var(--sl-text)', fontSize: 15, fontWeight: 600 }}>{titulo}</text>
             {ticksY.map(([v, t]) => (
                 <g key={v}>
@@ -50,12 +52,25 @@ function Grafica({ titulo, series, xlab, xr, yr, log, ticksX, ticksY, refs = [],
             <line x1={L} x2={W - R} y1={alto - B} y2={alto - B} stroke="var(--sl-text)" />
             {ticksX.map(v => <text key={v} x={sx(v)} y={alto - B + 17} textAnchor="middle" style={eje}>{v}</text>)}
             <text x={W - R} y={alto - 3} textAnchor="end" style={eje}>{xlab}</text>
-            {series.map((s, i) => <polyline key={i} points={linea(s)} fill="none" stroke={s.c} strokeWidth={s.w || 2.4} strokeDasharray={s.dash} />)}
+            <g clipPath={`url(#a3r13-${titulo.length}-${W})`}>
+                {series.map((s, i) => <polyline key={i} points={linea(s)} fill="none" stroke={s.c} strokeWidth={s.w || 2.4} strokeDasharray={s.dash} />)}
+            </g>
         </svg>
     );
 }
 
 const it = H.map(r => r[0]);
+// rangos verticales que contienen todos los iterados (los primeros pasos de trust-constr salen de [0.44, 0.52] y de [−600, −300])
+const YR_J = [Math.min(0.43, ...H.map(r => r[1])), Math.max(0.52, ...H.map(r => r[1])) + 0.004];
+const YR_Z = [Math.min(-650, ...H.map(r => r[3]) ) - 10, Math.max(-300, ...H.map(r => r[3])) + 15];
+// marcas del eje de iteraciones según la longitud de la corrida (la serie 34 pasa de 100)
+const PASO_IT = U[0] > 120 ? 25 : U[0] > 60 ? 20 : 10;
+const TICKS_IT = [1, ...Array.from({ length: Math.floor(U[0] / PASO_IT) }, (_, k) => (k + 1) * PASO_IT)];
+const XR_IT = [1, Math.max(51, Math.ceil(U[0] / PASO_IT) * PASO_IT)];
+// consistencia (serie 34): R2 = reanudación exacta desde la iteración 25 (dif: máx |Δx| por iteración común), R3 = arranque en −200 m
+const CONS = BLOQUE.consistencia || {};
+const R2 = CONS.reanudacion, R3 = CONS.zp200;
+const difR2 = R2 && R2.dif ? Math.max(...R2.dif.map(d => d[1])) : null;
 const tQ = Array.from({ length: NQ + 1 }, (_, n) => n * DIAS);
 const escalon = q => [...q, q[q.length - 1]];
 
@@ -69,11 +84,11 @@ export default function A3R13({ theme = 'dark' }) {
                 sube de {fmtZ(H[0][3])} a {fmtZ(U[3])} m; todos los iterados cumplen las 360 restricciones.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 34px' }}>
-                <Grafica titulo={`Funcional Ĵ [–] (χ: ${sci(H[0][2])} → ${sci(U[2])})`} xlab="iteración" xr={[1, Math.max(51, U[0])]} yr={[0.43, 0.52]}
-                         ticksX={[1, 10, 20, 30, 40, 50].filter(v => v <= U[0])} ticksY={[0.44, 0.46, 0.48, 0.5, 0.52].map(v => [v, v.toFixed(2)])}
+                <Grafica titulo={`Funcional Ĵ [–] (χ: ${sci(H[0][2])} → ${sci(U[2])})`} xlab="iteración" xr={XR_IT} yr={YR_J}
+                         ticksX={TICKS_IT} ticksY={[0.44, 0.48, 0.52, 0.56, 0.6].filter(v => v <= YR_J[1]).map(v => [v, v.toFixed(2)])}
                          series={[{ x: it, y: H.map(r => r[1]), c: AGUA, w: 3 }]} />
-                <Grafica titulo="Profundidad del pozo z_p [m]" xlab="iteración" xr={[1, Math.max(51, U[0])]} yr={[-650, -300]}
-                         ticksX={[1, 10, 20, 30, 40, 50].filter(v => v <= U[0])} ticksY={[-600, -500, -400, -300].map(v => [v, fmtZ(v)])}
+                <Grafica titulo="Profundidad del pozo z_p [m]" xlab="iteración" xr={XR_IT} yr={YR_Z}
+                         ticksX={TICKS_IT} ticksY={[-600, -500, -400, -300].map(v => [v, fmtZ(v)])}
                          series={[{ x: it, y: H.map(r => r[3]), c: AGUA, w: 3 }]} />
                 <Grafica titulo="Caudal Q_n [m²/s]" xlab="t [días]" xr={[0, 30]} yr={[0, 0.21]}
                          ticksX={[0, 10, 20, 30]} ticksY={[0, 0.05, 0.1, 0.15, 0.2].map(v => [v, String(v)])}
@@ -96,8 +111,12 @@ export default function A3R13({ theme = 'dark' }) {
                     </span>
                 )}
             </div>
-            <p style={{ margin: '4px 0 0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--a3-pluma)' }}>
-                Resultado preliminar: iterado {U[0]}, <InlineMath math={`\\chi=${sci(U[2]).replace('·', '\\cdot')}`} /> todavía sobre la meta; la corrida sigue hasta 100 iteraciones.
+            <p style={{ margin: '4px 0 0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: U[2] < 1e-4 ? 'var(--a3-valido)' : 'var(--a3-pluma)' }}>
+                {U[2] < 1e-4
+                    ? <>Convergida: iterado {U[0]}, <InlineMath math={`\\chi=${sci(U[2]).replace('·', '\\cdot')}<10^{-4}`} />.</>
+                    : <>Resultado preliminar: iterado {U[0]}, <InlineMath math={`\\chi=${sci(U[2]).replace('·', '\\cdot')}`} /> todavía sobre la meta; la corrida sigue hasta <InlineMath math="\chi<10^{-4}" />.</>}
+                {R2 && difR2 !== null && <> Reanudación exacta desde la iteración {R2.previas + 1}: {R2.dif.length} iteraciones idénticas (máx |Δx| = {difR2 === 0 ? '0' : sci(difR2)}).</>}
+                {R3 && <> Desde −200 m: iterado {R3.nit}, Ĵ = {R3.J.toFixed(5)}, z_p = {fmtZ(R3.zp)} m{R3.chi < 1e-4 ? ' (χ < 10⁻⁴)' : ''}.</>}
             </p>
             <Notas titulo="Convergencia: detalle">
                 <p>
@@ -108,13 +127,19 @@ export default function A3R13({ theme = 'dark' }) {
                 <p>
                     La profundidad no avanza de forma monótona: sube hasta {fmtZ(H[2][3])} m en la iteración {H[2][0]} y después baja hasta{' '}
                     {fmtZ(U[3])} m. χ tampoco: en la iteración 50 vale {sci(H.find(r => r[0] === 50)?.[2] || U[2])} y en la {U[0]},{' '}
-                    {sci(U[2])}. La meta <InlineMath math="\chi<10^{-4}" /> todavía no se alcanza.
+                    {sci(U[2])}. χ baja a saltos: cada salto coincide con una reducción del parámetro de barrera μ (μ ← μ/5), porque con μ fijo
+                    el optimizador resuelve un problema con barrera y χ se estanca en un nivel que depende de μ.
+                    {U[2] >= 1e-4 && <> La meta <InlineMath math="\chi<10^{-4}" /> todavía no se alcanza; la corrida sigue hasta cumplirla.</>}
                 </p>
                 <p>
-                    Pruebas de consistencia del mismo modelo:{' '}
-                    {Object.entries(BLOQUE.consistencia).map(([k, c]) => `${k === 'zp200' ? 'arranque en −200 m' : 'reinicio desde el iterado 25'}: iterado ${c.nit}, Ĵ = ${c.J.toFixed(4)}, z_p = ${fmtZ(c.zp)} m`).join('; ')}.
-                    Las tres quedan cerca (z_p entre {fmtZ(Math.max(U[3], ...Object.values(BLOQUE.consistencia).map(c => c.zp)))} y{' '}
-                    {fmtZ(Math.min(U[3], ...Object.values(BLOQUE.consistencia).map(c => c.zp)))} m), pero no en el mismo punto: falta converger.
+                    Pruebas de consistencia (serie 34, misma configuración):{' '}
+                    {R2 && <>la <b>reanudación exacta</b> desde la iteración {R2.previas + 1} (se restauran el punto, la matriz BFGS, el último punto evaluado,
+                        μ, la tolerancia, el radio y la penalización) repite la corrida principal en sus {R2.dif.length} iteraciones comunes con
+                        máx |Δx| = {difR2 === 0 ? '0 exacto' : sci(difR2)}: la secuencia de iterados es reproducible. </>}
+                    {R3 && <>El <b>arranque en −200 m</b> (mismos caudales iniciales) {R3.chi < 1e-4 ? `convergió con χ < 10⁻⁴ en la iteración ${R3.nit}` : `va en la iteración ${R3.nit}`}:
+                        Ĵ = {R3.J.toFixed(5)}, z_p = {fmtZ(R3.zp)} m, frente a Ĵ = {U[1].toFixed(5)} y z_p = {fmtZ(U[3])} m de la principal
+                        ({(100 * Math.abs(U[1] - R3.J) / R3.J).toFixed(3)} % en Ĵ y {Math.abs(U[3] - R3.zp).toFixed(1)} m en z_p). A escala de un metro, Ĵ casi no
+                        depende de z_p (el barrido con la carga en P2 da Ĵ'' ≈ 3·10⁻⁶ /m²): la diferencia en Ĵ viene de los caudales.</>}
                 </p>
             </Notas>
         </SlideLayout>
