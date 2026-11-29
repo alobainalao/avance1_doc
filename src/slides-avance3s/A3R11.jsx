@@ -4,172 +4,171 @@ import SlideLayout from '../layouts-v2/SlideLayout.jsx';
 import { Eq, Cita } from '../slides-avance3/ui.jsx';
 import { useFases, reducida, suave } from '../slides-avance3/anim.js';
 import { usePublica, Notas } from '../slides-avance3/version.jsx';
+import { TC2D } from '../slides-avance3/trustConstr2d.js';
 
-// Versión simplificada (copia de slides-avance3/A3D13.jsx). Revisión del 28-nov-2026: cuatro fases que responden a las
-// primeras preguntas del método —¿de dónde se parte? (punto inicial), ¿qué dice el gradiente?, ¿qué papel tienen las
-// restricciones? (el tanque acopla: proyectar no es recortar) y ¿cómo interviene la barrera?—, cada una con una ecuación, la
-// figura y una explicación breve; el detalle va en las notas de la versión de estudio. Mensaje: el número de restricciones y
-// la necesidad de no salir de U_ad motivan la región de confianza con barrera (Byrd, Hribar y Nocedal, 1999: el método
-// tr_interior_point de trust-constr), que la lámina siguiente recorre paso a paso. Tiempo de la proyección medido el 26-nov-2026 sobre la serie 33 (SLSQP, 73
-// variables): 0.01–12 s, media 2.1 s por iteración.
-// Por qué la optimización usa región de confianza con puntos interiores (tesis, Cap. III §algoritmo de optimización;
-// Nocedal y Wright 2006, caps. 4 y 19): la proyección sobre U_ad no es explícita cuando el tanque acopla los pasos.
-// Restricciones de codigo/fenicsx/adjoint.py:optimize_fenicsx (Bounds y dos LinearConstraint de
-// funtions/water_supply.py: supply_constraint y pump_duty_constraint). La proyección se escribe P(ũ) con ũ el punto de
-// prueba y u la incógnita (antes 𝐯 y 𝐰, que se confundían con W₊ y V_s). Mecanismos de SciPy 1.17.1 que mantienen los
-// iterados dentro (scipy/optimize/_trustregion_constr): fracción a la frontera τ = 0.995 en tr_interior_point.py:301 y
-// 329–330; holgura = c(x) con keep_feasible y barrera +∞ si se viola, tr_interior_point.py:106–109; paso rechazado si la
-// razón de reducción < 1e-8, equality_constrained_sqp.py:52, 168, 211 y 229; μ ← 0.2 μ, tr_interior_point.py:304 y 351.
+// Restricciones: por qué no proyectar (versión simplificada; revisión del 28-nov-2026, 2.ª, pedida por el usuario). Cuatro
+// fases: el conjunto admisible (cotas y restricciones acopladas), recortar no basta, proyectar (un problema cuadrático con
+// 360 desigualdades) y la barrera como alternativa; el inicio, el gradiente y el algoritmo van en la lámina siguiente, que usa
+// el MISMO esquema 2D: el pentágono, el cuadrático Ĵ y la escala de trustConstr2d.js (codigo/scripts/exportar_trust_constr_2d.py).
+// El ejemplo es exacto en ese esquema: desde u_k = (0.6, 0.3), ũ = u_k − ρ∇Ĵ(u_k) con ρ = 0.25 sale del conjunto; recortar a
+// las cotas da (1, 1), que sigue fuera del lado acoplado u₁ + u₂ ≤ 1.25; la proyección es el pie de la perpendicular a ese lado
+// (única restricción activa, multiplicador > 0). Tiempo de la proyección medido el 26-nov-2026 sobre la serie 33 (SLSQP, 73
+// variables): 0.01–12 s, media 2.1 s por iteración. Restricciones de codigo/fenicsx/adjoint.py:optimize_fenicsx (Bounds y dos
+// LinearConstraint de funtions/water_supply.py: supply_constraint y pump_duty_constraint). Mecanismos de SciPy 1.17.1 que
+// mantienen los iterados dentro (scipy/optimize/_trustregion_constr): fracción a la frontera τ = 0.995 en
+// tr_interior_point.py:301 y 329–330; holgura = c(x) con keep_feasible y barrera +∞ si se viola, tr_interior_point.py:106–109;
+// paso rechazado si la razón de reducción < 1e-8, equality_constrained_sqp.py:52, 168, 211 y 229; μ ← 0.2 μ,
+// tr_interior_point.py:304 y 351.
 const M = (t) => <InlineMath math={t} />;
-const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)', GRIS = 'var(--a3-estrato)';
+const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)', GRIS = 'var(--a3-estrato)', RIEGO = 'var(--a3-riego)';
 
-const eqInicio = String.raw`u^0=(Q^0_1,\dots,Q^0_{72},\,z_p^0)\in\mathcal U_{ad},\qquad Q^0_n:\ \text{bombeo estándar},\quad z_p^0=-600\ \mathrm m`;
-const eqGrad = String.raw`\nabla\hat J(u^0)=\frac{\partial J}{\partial u}+\Big(\frac{\partial R}{\partial u}\Big)^{\!\top}\psi\ \in\mathbb R^{73},\qquad
-\hat J(u^0+\varepsilon d)\approx\hat J(u^0)+\varepsilon\,\nabla\hat J(u^0)\cdot d`;
-// gris de las etiquetas dentro de KaTeX (no acepta variables CSS): el de --a3-estrato en cada tema
-const eqTanque = g => String.raw`\begin{aligned}P_{\mathcal U_{ad}}(\tilde u)=\arg\min_{u}\ &\tfrac12\|u-\tilde u\|^2\\
-\text{s.a.}\ \ &0\le Q_n\le\overline Q_n,\ \ z_{\min}\le z_p\le z_{\max}&&\textcolor{${g}}{\text{cotas: }146}\\
+// Esquema 2D de la lámina siguiente: Ĵ(u) = ½(ξ² + Kη²) en los ejes girados th grados con centro en el mínimo libre m.
+const { m: MIN, th: TH, K: KJ } = TC2D;
+const CO = Math.cos(TH * Math.PI / 180), SE = Math.sin(TH * Math.PI / 180);
+const gradJ = u => {
+    const d = [u[0] - MIN[0], u[1] - MIN[1]], xi = d[0] * CO + d[1] * SE, eta = -d[0] * SE + d[1] * CO;
+    return [xi * CO - KJ * eta * SE, xi * SE + KJ * eta * CO];
+};
+const UK = [0.6, 0.3], RHO = 0.25;
+const UT = UK.map((v, i) => v - RHO * gradJ(UK)[i]);                       // punto de prueba, fuera
+const RECORTE = UT.map(v => Math.min(1, Math.max(0, v)));                  // recortar a las cotas: (1, 1)
+const EXCESO = (UT[0] + UT[1] - TC2D.b[0]) / 2;
+const PROY = [UT[0] - EXCESO, UT[1] - EXCESO];                             // pie de la perpendicular a u₁ + u₂ = 1.25
+const f2 = v => v.toFixed(2);
+
+const W = 760, H = 640, S = 500, X0 = 60, Y0 = 600;
+const sx = u => X0 + (u + 0.06) * S, sy = u => Y0 - (u + 0.06) * S;
+const MARCO = [[-0.06, -0.06], [1.14, -0.06], [1.14, 1.1], [-0.06, 1.1]];
+const camino = pts => pts.map((q, i) => `${i ? 'L' : 'M'}${sx(q[0]).toFixed(1)},${sy(q[1]).toFixed(1)}`).join(' ') + ' Z';
+const NIVELES = [0.02, 0.06, 0.12, 0.2, 0.28, 0.4, 0.56, 0.76, 1.0, 1.3, 1.65, 2.05, 2.5, 3.11, 3.8];
+const LADOS = [[0, 1, 'cota'], [1, 2, 'cota'], [2, 3, 'acoplada'], [3, 4, 'acoplada'], [4, 0, 'cota']];
+const clamp = v => Math.max(0, Math.min(1, v));
+const halo = { paintOrder: 'stroke', stroke: 'var(--sl-bg)', strokeWidth: 5, strokeLinejoin: 'round' };
+
+const eqU = g => String.raw`\begin{aligned}\mathcal U_{ad}=\{u\in\mathbb R^{73}:\ &0\le Q_n\le\overline Q_n,\ \ z_{\min}\le z_p\le z_{\max}&&\textcolor{${g}}{\text{cotas: }146}\\
 &0\le S_n(u)\le S_{\max},\ \ n=1,\dots,72&&\textcolor{${g}}{\text{tanque: }144}\\
-&\textstyle\sum_{k=n}^{n+N_w-1}Q_k\le f_d\,Q_{\max}N_w&&\textcolor{${g}}{\text{ciclo: }70}\end{aligned}`;
+&\textstyle\sum_{k=n}^{n+N_w-1}Q_k\le f_d\,Q_{\max}N_w\ \}&&\textcolor{${g}}{\text{ciclo: }70}\end{aligned}`;
+const eqRecorte = String.raw`\tilde u=u_k-\rho\,\nabla\hat J(u_k),\qquad S_n(u)=S_0+V_s\Delta t\sum_{k\le n}Q_k-\sum_{k\le n}d_k`;
+const eqProy = String.raw`P_{\mathcal U_{ad}}(\tilde u)=\arg\min_{u\in\mathcal U_{ad}}\ \tfrac12\,\|u-\tilde u\|^2\qquad(360\ \text{desigualdades})`;
 const eqBarrera = String.raw`\min_{u,\ \mathbf s>0}\ \hat J(u)-\mu\sum_i\log s_i\quad\text{s.a.}\quad \mathbf c(u)-\mathbf s=0`;
 
 const FASES = [
-    { n: 'Punto inicial', dur: 1.2, eq: () => eqInicio,
-      p: <>Se parte de un control admisible: el bombeo estándar en los 72 pasos y el pozo a −600 m, llevado al interior de{' '}
-          {M('\\mathcal U_{ad}')} (ningún margen nulo).</>,
-      d: <>{M('u=(Q_1,\\dots,Q_{72},z_p)\\in\\mathbb R^{73}')} es el control. El punto inicial es el bombeo estándar de la configuración (caudal
-          que cubre la demanda) con {M('z_p^0=-600')} m; como el método es de puntos interiores, se lleva al interior de{' '}
-          {M('\\mathcal U_{ad}')} (se aparta de las cotas y del tanque un margen pequeño, <code>--factible</code>). En la figura, el esquema
-          con dos pasos de tiempo y caudales normalizados {M('q_n=Q_n/\\overline Q_n')}: el cuadrado son las cotas de la bomba.</> },
-    { n: 'Gradiente', dur: 1.6, eq: () => eqGrad,
-      p: <>{M('\\nabla\\hat J(u^0)')} tiene 73 componentes: cuánto cambia {M('\\hat J')} por unidad de cada caudal y de la profundidad.{' '}
-          {M('-\\nabla\\hat J')} es la dirección en que {M('\\hat J')} baja más deprisa; lo da una resolución adjunta.</>,
-      d: <>El gradiente es la aproximación lineal de {M('\\hat J')} alrededor de {M('u^0')}: cada componente dice cuánto sube{' '}
-          {M('\\hat J')} por unidad de {M('Q_n')} [1/(m²/s)] o de {M('z_p')} [1/m]. Sale de una simulación directa y una adjunta (láminas
-          anteriores), no de 73 perturbaciones. {M('-\\nabla\\hat J')} es perpendicular a la curva de nivel y apunta hacia donde{' '}
-          {M('\\hat J')} decrece más rápido; pero no es todavía el paso: la dirección y la longitud del paso se deciden con las
-          restricciones y con la curvatura (lámina siguiente). En la figura, la flecha desde {M('u^0')}.</> },
-    { n: 'Restricciones', dur: 2.4, eq: g => eqTanque(g),
-      p: <>Un paso de descenso puede salir de {M('\\mathcal U_{ad}')}. Devolverlo no es recortar: el nivel del tanque {M('S_n')} suma
-          todos los caudales anteriores, así que recortar un {M('Q_n')} puede vaciarlo después. Proyectar es un problema cuadrático con 360
-          desigualdades.</>,
-      d: <>{M('S_n(u)=S_0+V_s\\Delta t\\sum_{k\\le n}Q_k-\\sum_{k\\le n}d_k')}. {M('S_n\\ge0')}: el tanque no se vacía y la
-          demanda queda cubierta; {M('S_n\\le S_{\\max}')}: no se desborda; ciclo: en cada ventana de {M('N_w=3')} pasos la bomba
-          trabaja a lo más la fracción {M('f_d')}. Cada {M('S_n')} contiene {M('Q_1,\\dots,Q_n')}: en la figura, el punto de prueba{' '}
-          {M('\\tilde u=u_k-\\rho\\nabla\\hat J')} cae fuera; recortar deja el tanque vacío y la proyección verdadera{' '}
-          {M('P_{\\mathcal U_{ad}}(\\tilde u)')} mueve los dos caudales. Es convexa, con solución única, pero se resuelve de forma iterativa
-          (un problema cuadrático con 360 desigualdades) y el gradiente proyectado la necesitaría en cada iteración y en cada punto de
-          prueba. Por eso el método no proyecta: lleva las restricciones dentro del problema con una barrera.</> },
-    { n: 'Barrera', dur: 2.4, eq: () => null,
-      p: <>{M('s_i=c_i(u)')} es el margen hasta el borde {M('i')}. {M('-\\mu\\log s_i')} crece sin cota cuando el margen se
-          anula: el iterado no cruza el borde. El mínimo con barrera (◇) queda a {M('\\mu/\\lambda')} del borde; al
-          bajar {M('\\mu')}, llega a él.</>,
-      d: <>Cada desigualdad {M('c_i(u)\\ge0')} de {M('\\mathcal U_{ad}')} (cotas, tanque y ciclo) se escribe{' '}
-          {M('c_i(u)=s_i')} con una holgura {M('s_i>0')}: el margen hasta el borde, en las unidades de esa restricción (por
-          ejemplo, el volumen que aún cabe en el tanque). {M('\\mu>0')} no es un margen: es el peso de la barrera. Se usa{' '}
-          {M('-\\log')} porque tiende a {M('+\\infty')} cuando {M('s_i\\to0^+')}, es suave y convexa, y la optimalidad de cada
-          subproblema da las KKT perturbadas {M('\\lambda_is_i=\\mu')}: en la figura, el mínimo con barrera queda a distancia{' '}
-          {M('\\mu/\\lambda')} del borde, y con {M('\\mu\\leftarrow\\mu/5')} llega a él.</> },
+    { n: 'Conjunto admisible', dur: 1.6, eq: g => eqU(g),
+      p: <>Cotas en cada caudal y en la profundidad, y restricciones <b style={{ color: RIEGO }}>acopladas</b>: el tanque {M('S_n')} suma todos los
+          caudales anteriores. En el esquema: la caja de cotas y dos lados oblicuos; el mínimo libre de {M('\\hat J')} (×) cae fuera.</>,
+      d: <>{M('u=(Q_1,\\dots,Q_{72},z_p)\\in\\mathbb R^{73}')}. Las cotas son {M('0\\le Q_n\\le\\overline Q_n')} (disponibilidad de la bomba) y{' '}
+          {M('z_{\\min}\\le z_p\\le z_{\\max}')}; el tanque, {M('0\\le S_n(u)\\le S_{\\max}')} en cada paso; el ciclo, lo bombeado en cada ventana de{' '}
+          {M('N_w=3')} pasos. En el esquema 2D de esta lámina y la siguiente, la caja {M('0\\le u_1,u_2\\le1')} y dos restricciones acopladas{' '}
+          {M('u_1+u_2\\le1.25')} y {M('-0.6u_1+u_2\\le0.62')}, que mezclan las dos variables como el tanque mezcla los caudales.</> },
+    { n: 'Recortar no basta', dur: 2.0, eq: () => eqRecorte,
+      p: <>Un paso de descenso {M('\\tilde u')} puede salir de {M('\\mathcal U_{ad}')}. Recortar cada componente a sus cotas lo deja en la caja,
+          pero no en el lado acoplado: {M('S_n')} depende de todos los caudales anteriores.</>,
+      d: <>Desde {M(`u_k=(${UK.join(',\\,')})`)}, el paso {M('\\tilde u=u_k-\\rho\\nabla\\hat J(u_k)')} con {M(`\\rho=${RHO}`)} llega a{' '}
+          {M(`(${f2(UT[0])},\\,${f2(UT[1])})`)}. Recortar componente a componente, {M('\\min\\{1,\\max\\{0,\\tilde u_i\\}\\}')}, da{' '}
+          {M(`(${f2(RECORTE[0])},\\,${f2(RECORTE[1])})`)}: cumple las cotas, pero {M('u_1+u_2=2>1.25')}. En el acuífero: recortar un{' '}
+          {M('Q_n')} cambia {M('S_n,S_{n+1},\\dots')}, y el tanque puede vaciarse o desbordarse muchos pasos después.</> },
+    { n: 'Proyectar', dur: 1.8, eq: () => eqProy,
+      p: <>Lo correcto es el punto admisible más cercano: aquí mueve las dos componentes. En el acuífero es un problema cuadrático con 360
+          desigualdades que habría que resolver en cada punto de prueba. Por eso el método no proyecta.</>,
+      d: <>La proyección es el pie de la perpendicular al lado activo:{' '}
+          {M(`P(\\tilde u)=(${f2(PROY[0])},\\,${f2(PROY[1])})`)}, con {M('\\tilde u-P(\\tilde u)')} paralelo a la normal {M('(1,1)')} y
+          multiplicador {M(f2(EXCESO))} ≥ 0: cumple las KKT de la proyección. Es convexa, con solución única, pero sin fórmula cerrada: se
+          resuelve de forma iterativa (SLSQP: 0.01 a 12 s, 2.1 s de media, en la serie 33). El gradiente proyectado la necesitaría en cada
+          iteración y en cada punto de prueba, con precisión suficiente para no salir del conjunto.</> },
+    { n: 'Barrera', dur: 2.4, eq: () => eqBarrera, id: 'barrera',
+      p: <>En lugar de proyectar, cada desigualdad entra con su holgura {M('s_i=c_i(u)')}. {M('-\\mu\\log s_i')} crece sin cota cuando el margen se
+          anula: el iterado no cruza el borde. El mínimo con barrera (◇) queda a {M('\\mu/\\lambda')} del borde; al bajar {M('\\mu')}, llega a él.</>,
+      d: <>Cada desigualdad {M('c_i(u)\\ge0')} de {M('\\mathcal U_{ad}')} (cotas, tanque y ciclo) se escribe {M('c_i(u)=s_i')} con una holgura{' '}
+          {M('s_i>0')}: el margen hasta el borde, en las unidades de esa restricción. {M('\\mu>0')} no es un margen: es el peso de la barrera.
+          Se usa {M('-\\log')} porque tiende a {M('+\\infty')} cuando {M('s_i\\to0^+')}, es suave y convexa, y la optimalidad de cada subproblema
+          da las KKT perturbadas {M('\\lambda_is_i=\\mu')}: en la figura, el mínimo con barrera queda a {M('\\mu/\\lambda')} del borde, y con{' '}
+          {M('\\mu\\leftarrow\\mu/5')} llega a él. La lámina siguiente lo recorre en el esquema 2D.</> },
 ];
-const BARRERA = 3;       // primera fase con la ecuación de la barrera y la tira del algoritmo
+const BARRERA = 3;       // fase de la barrera: la figura pasa a la de una dimensión
 
-const pasos = [
-    ['Barrera', <><InlineMath math="-\mu\log s_i" /> mantiene positivas las 360 holguras: el iterado no sale de{' '}
-        <InlineMath math="\mathcal U_{ad}" /><span className="a3-completa">, y <InlineMath math="\mu\to0" /> lleva al óptimo</span></>],
-    ['Región de confianza', <>cada paso minimiza un modelo cuadrático de <InlineMath math="\hat J" /> (gradiente adjunto y BFGS) en{' '}
-        <InlineMath math="\|\mathbf p\|\le\Delta" /><span className="a3-completa">; sin proyectar</span></>],
-    ['Proyección', <>solo para medir la criticidad <InlineMath math="\chi" />: un cuadrático pequeño, sin simulaciones<span className="a3-completa">
-        {' '}(≈ 2 s por iteración frente a ≈ 10 min de una resolución de EDP)</span></>],
-];
-
-// Esquema con dos pasos de tiempo, caudales normalizados q_n = Q_n/Q̄_n: caja de cotas y, desde «Con el tanque», el
-// tanque como dos cortes acoplados 0.7 ≤ q₁ + q₂ ≤ 1.6 (S₂ ≥ 0 y S₂ ≤ S_max). Desde u_k = (0.5, 0.5) el paso de descenso
-// da ũ = (−0.25, 0.35): recortar da (0, 0.35), con q₁ + q₂ = 0.35 < 0.7 (tanque vacío); la proyección exacta es el pie de
-// la perpendicular al corte, (0.05, 0.65): ũ − P = −0.3·(1, 1), multiplicador 0.3 ≥ 0 y la única restricción activa.
-const UK = [0.5, 0.5], UT = [-0.25, 0.35], RECORTE = [0, 0.35], PROY = [0.05, 0.65];
-const ADMISIBLE = [[0.7, 0], [1, 0], [1, 0.6], [0.6, 1], [0, 1], [0, 0.7]];
-
-function Proyeccion({ fase, l, pub }) {
-    const W = 560, H = 410, x0 = 120, y0 = 350, a = 280;
-    const X = q => x0 + q * a, Y = q => y0 - q * a;
-    const ej = { fontFamily: 'var(--a3-sans)', fontSize: pub ? 20 : 17, fill: 'var(--sl-muted)' };
-    const tanque = fase >= 2, ft = fase === 2 ? suave(Math.min(1, l / 1.2)) : 1;
-    const f0 = fase === 0 ? 0 : fase === 1 ? suave(Math.min(1, l / 1.4)) : 1;      // flecha −∇Ĵ desde u⁰
-    const prueba = fase >= 2;                                                       // ũ, recortar y la proyección
-    const flecha = (p, q, t, color, id) => (
-        <line x1={X(p[0])} y1={Y(p[1])} x2={X(p[0] + t * (q[0] - p[0]))} y2={Y(p[1] + t * (q[1] - p[1]))}
-              stroke={color} strokeWidth="2.6" markerEnd={t > 0.2 ? `url(#${id})` : undefined} />
-    );
-    const pie = PROY, n = [-1 / Math.SQRT2, -1 / Math.SQRT2], d = [1 / Math.SQRT2, -1 / Math.SQRT2], r = 0.035;
+// Esquema 2D (el de la lámina siguiente): conjunto, curvas de nivel, paso de descenso, recorte y proyección.
+function Esquema({ fase, l, pub }) {
+    const fs = pub ? 24 : 21;
+    const t0 = fase === 0 ? suave(clamp(l / 1.2)) : 1;
+    const tP = fase === 1 ? suave(clamp(l / 1.0)) : fase > 1 ? 1 : 0;                 // paso u_k → ũ
+    const tR = fase === 1 ? suave(clamp((l - 1.1) / 0.7)) : fase > 1 ? 1 : 0;        // recortar
+    const tQ = fase === 2 ? suave(clamp(l / 1.0)) : 0;                               // proyectar
+    const P = q => [sx(q[0]), sy(q[1])];
+    const flecha = (a, b, t, color, id, ancho = 3) => {
+        const [x1, y1] = P(a), [x2, y2] = P(b);
+        return <line x1={x1} y1={y1} x2={x1 + t * (x2 - x1)} y2={y1 + t * (y2 - y1)} stroke={color} strokeWidth={ancho}
+                     markerEnd={t > 0.15 ? `url(#${id})` : undefined} />;
+    };
+    const n = [Math.SQRT1_2, Math.SQRT1_2], d = [Math.SQRT1_2, -Math.SQRT1_2], r = 0.03;
+    const et = { fontFamily: 'var(--a3-sans)', fontSize: fs, ...halo };
     return (
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxHeight: pub ? 420 : 400 }}>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxHeight: 470 }}>
             <defs>
-                {[['pf-g', GRIS], ['pf-v', VALIDO], ['pf-p', PLUMA]].map(([id, c]) => (
-                    <marker key={id} id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                {[['rp-g', GRIS], ['rp-v', VALIDO], ['rp-p', PLUMA]].map(([id, c]) => (
+                    <marker key={id} id={id} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                         <path d="M0,0 L10,5 L0,10 z" fill={c} />
                     </marker>
                 ))}
-                <pattern id="pf-raya" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <line x1="0" y1="0" x2="0" y2="8" stroke={PLUMA} strokeWidth="1.4" strokeOpacity="0.45" />
+                <pattern id="rp-rayas" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <line x1="0" y1="0" x2="0" y2="12" stroke={GRIS} strokeOpacity="0.35" strokeWidth="2" />
                 </pattern>
+                <clipPath id="rp-marco"><path d={camino(MARCO)} /></clipPath>
             </defs>
-            {/* ejes */}
-            <line x1={X(-0.36)} x2={X(1.12)} y1={Y(0)} y2={Y(0)} stroke={GRIS} strokeWidth="1.2" />
-            <line x1={X(0)} x2={X(0)} y1={Y(-0.06)} y2={Y(1.12)} stroke={GRIS} strokeWidth="1.2" />
-            <text x={X(1.14)} y={Y(0) + 6} style={ej}>Q₁ / Q̄₁</text>
-            <text x={X(0) - 8} y={Y(1.12) + 4} textAnchor="end" style={ej}>Q₂ / Q̄₂</text>
-            <text x={X(0) - 6} y={Y(0) + 22} textAnchor="end" style={ej}>0</text>
-            <text x={X(1)} y={Y(0) + 22} textAnchor="middle" style={ej}>1</text>
-            <text x={X(0) - 8} y={Y(1) + 6} textAnchor="end" style={ej}>1</text>
-            {/* caja de cotas; con el tanque, los dos cortes acoplados */}
-            <rect x={X(0)} y={Y(1)} width={a} height={a} fill={AGUA} fillOpacity={tanque ? 0.03 : 0.1} stroke="var(--sl-text)" strokeWidth="1.6" />
-            {tanque && (
-                <g opacity={ft}>
-                    <polygon points={ADMISIBLE.map(([u, v]) => `${X(u)},${Y(v)}`).join(' ')} fill={AGUA} fillOpacity="0.12" />
-                    <polygon points={`${X(0)},${Y(0)} ${X(0.7)},${Y(0)} ${X(0)},${Y(0.7)}`} fill="url(#pf-raya)" />
-                    <polygon points={`${X(1)},${Y(0.6)} ${X(1)},${Y(1)} ${X(0.6)},${Y(1)}`} fill="url(#pf-raya)" />
-                    <line x1={X(-0.05)} y1={Y(0.75)} x2={X(0.75)} y2={Y(-0.05)} stroke={PLUMA} strokeWidth="2" strokeDasharray="6 4" />
-                    <line x1={X(0.55)} y1={Y(1.05)} x2={X(1.05)} y2={Y(0.55)} stroke={PLUMA} strokeWidth="2" strokeDasharray="6 4" />
-                    <text x={X(0.06)} y={Y(0.08)} style={{ ...ej, fill: PLUMA }}>S₂ &lt; 0: tanque vacío</text>
-                    <text x={X(0.9)} y={Y(0.93)} textAnchor="middle" style={{ ...ej, fill: PLUMA }}>S₂ &gt; Sₘₐₓ</text>
+            <path d={camino(MARCO) + ' ' + camino(TC2D.poligono)} fillRule="evenodd" fill="url(#rp-rayas)" opacity={t0} />
+            <path d={camino(TC2D.poligono)} fill={AGUA} fillOpacity={0.09 * t0} />
+            <g clipPath="url(#rp-marco)" opacity={t0}>
+                {NIVELES.map(c => (
+                    <ellipse key={c} cx={sx(MIN[0])} cy={sy(MIN[1])} rx={Math.sqrt(2 * c) * S} ry={Math.sqrt(2 * c / KJ) * S}
+                             transform={`rotate(${-TH} ${sx(MIN[0])} ${sy(MIN[1])})`} fill="none" stroke={GRIS} strokeWidth="1.3"
+                             strokeOpacity="0.5" strokeDasharray="5 4" />
+                ))}
+            </g>
+            {LADOS.map(([a, b, tipo], k) => {
+                const [x1, y1] = P(TC2D.poligono[a]), [x2, y2] = P(TC2D.poligono[b]);
+                return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={tipo === 'acoplada' ? RIEGO : AGUA}
+                             strokeWidth={tipo === 'acoplada' ? 3.4 : 2.4} strokeLinecap="round" opacity={t0} />;
+            })}
+            <g style={et} opacity={t0}>
+                <text x={sx(0.93)} y={sy(0.42)} transform={`rotate(45 ${sx(0.93)} ${sy(0.42)})`} textAnchor="middle" style={{ fill: RIEGO }}>u₁ + u₂ ≤ 1.25</text>
+                <text x={sx(0.17)} y={sy(0.8)} transform={`rotate(-31 ${sx(0.17)} ${sy(0.8)})`} textAnchor="middle" style={{ fill: RIEGO }}>−0.6 u₁ + u₂ ≤ 0.62</text>
+                <text x={sx(0.5)} y={sy(-0.045)} textAnchor="middle" style={{ fill: AGUA }}>cotas 0 ≤ u₁, u₂ ≤ 1</text>
+                <text x={sx(0.2)} y={sy(0.45)} textAnchor="middle" style={{ fill: AGUA, fontSize: fs + 8, fontStyle: 'italic' }}>U<tspan dy="7" fontSize={fs - 2}>ad</tspan></text>
+                <path d={`M${sx(MIN[0]) - 8},${sy(MIN[1]) - 8} l16,16 m0,-16 l-16,16`} stroke={GRIS} strokeWidth="2.6" />
+                <text x={sx(MIN[0]) + 14} y={sy(MIN[1]) + 26} style={{ fill: GRIS, fontSize: fs - 2 }}>mínimo de Ĵ</text>
+            </g>
+            {/* u_k y el paso de descenso */}
+            <circle cx={sx(UK[0])} cy={sy(UK[1])} r="7" fill="var(--sl-text)" opacity={t0} />
+            <text x={sx(UK[0]) + 12} y={sy(UK[1]) + 26} style={{ ...et, fill: 'var(--sl-text)' }} opacity={t0}>u<tspan dy="6" fontSize={fs - 5}>k</tspan></text>
+            {tP > 0 && flecha(UK, UT, tP, GRIS, 'rp-g')}
+            {tP > 0.8 && (
+                <g style={et}>
+                    <text x={sx(0.86) + 10} y={sy(0.62)} style={{ fill: GRIS }}>−ρ∇Ĵ(u<tspan dy="5" fontSize={fs - 6}>k</tspan><tspan dy="-5">)</tspan></text>
+                    <circle cx={sx(UT[0])} cy={sy(UT[1])} r="7" fill={PLUMA} stroke="var(--sl-bg)" strokeWidth="1.5" />
+                    <text x={sx(UT[0]) + 12} y={sy(UT[1]) + 8} style={{ fill: PLUMA }}>ũ</text>
                 </g>
             )}
-            <text x={X(0.42)} y={Y(0.86)} textAnchor="middle" style={{ ...ej, fill: 'var(--sl-text)' }}>
-                <>𝒰<tspan baselineShift="sub" fontSize="0.75em">ad</tspan>{tanque ? '' : ' (cotas)'}</>
+            {/* recortar a las cotas: queda fuera del lado acoplado */}
+            {tR > 0 && (
+                <g opacity={fase === 2 ? 0.55 : 1}>
+                    {flecha(UT, RECORTE, tR, PLUMA, 'rp-p', 2.6)}
+                    <circle cx={sx(RECORTE[0])} cy={sy(RECORTE[1])} r="7" fill="none" stroke={PLUMA} strokeWidth="2.6" opacity={tR} />
+                    <text x={sx(RECORTE[0]) - 14} y={sy(RECORTE[1]) + 34} textAnchor="end" style={{ ...et, fill: PLUMA }} opacity={tR}>✗ recortar: (1, 1), fuera</text>
+                </g>
+            )}
+            {/* proyectar: pie de la perpendicular al lado activo */}
+            {tQ > 0 && (
+                <g>
+                    {flecha(UT, PROY, tQ, VALIDO, 'rp-v')}
+                    <polyline points={[[PROY[0] + r * n[0], PROY[1] + r * n[1]], [PROY[0] + r * (n[0] + d[0]), PROY[1] + r * (n[1] + d[1])],
+                                       [PROY[0] + r * d[0], PROY[1] + r * d[1]]].map(q => P(q).join(',')).join(' ')}
+                              fill="none" stroke={VALIDO} strokeWidth="1.6" opacity={tQ} />
+                    <circle cx={sx(PROY[0])} cy={sy(PROY[1])} r="7.5" fill={VALIDO} opacity={tQ} />
+                    <text x={sx(PROY[0]) - 16} y={sy(PROY[1]) + 34} textAnchor="end" style={{ ...et, fill: VALIDO }} opacity={tQ}>✓ P(ũ): mueve u₁ y u₂</text>
+                </g>
+            )}
+            <text x={W - 8} y={H - 6} textAnchor="end" style={{ fontFamily: 'var(--a3-sans)', fontSize: fs - 4, fill: 'var(--sl-muted)' }}>
+                esquema 2D de la lámina siguiente
             </text>
-            {/* paso de descenso: u_k → ũ */}
-            <circle cx={X(UK[0])} cy={Y(UK[1])} r="6" fill="var(--sl-text)" />
-            <text x={X(UK[0]) + 10} y={Y(UK[1]) - 8} style={{ ...ej, fill: 'var(--sl-text)' }}>{prueba ? 'uₖ' : 'u⁰'}</text>
-            {flecha(UK, UT, prueba ? 1 : 0.62 * f0, GRIS, 'pf-g')}
-            {f0 > 0.6 && <text x={X(0.34)} y={Y(0.47) - 6} textAnchor="middle" style={ej}>{prueba ? '−ρ∇Ĵ' : '−∇Ĵ(u⁰)'}</text>}
-            {prueba && (
-                <g>
-                    <circle cx={X(UT[0])} cy={Y(UT[1])} r="6" fill={PLUMA} />
-                    <text x={X(UT[0]) - 4} y={Y(UT[1]) + 26} textAnchor="middle" style={{ ...ej, fill: PLUMA }}>ũ</text>
-                </g>
-            )}
-            {/* recortar: proyección sobre la caja */}
-            {prueba && (
-                <g>
-                    {flecha(UT, RECORTE, fase === 0 ? Math.min(1, Math.max(0, (l - 1.4) / 0.5)) : 1, tanque ? PLUMA : VALIDO, tanque ? 'pf-p' : 'pf-v')}
-                    <circle cx={X(RECORTE[0])} cy={Y(RECORTE[1])} r="6" fill={tanque ? 'none' : VALIDO} stroke={tanque ? PLUMA : VALIDO} strokeWidth="2.4" />
-                    <text x={X(RECORTE[0]) + 12} y={Y(RECORTE[1]) + 6} style={{ ...ej, fill: tanque ? PLUMA : VALIDO }}>
-                        {tanque ? '✗ recortar' : 'P(ũ)'}
-                    </text>
-                </g>
-            )}
-            {/* con el tanque: la proyección exacta, perpendicular al corte activo */}
-            {tanque && (
-                <g opacity={ft}>
-                    {flecha(UT, PROY, ft, VALIDO, 'pf-v')}
-                    <polyline points={[[pie[0] + r * n[0], pie[1] + r * n[1]], [pie[0] + r * (n[0] + d[0]), pie[1] + r * (n[1] + d[1])],
-                                       [pie[0] + r * d[0], pie[1] + r * d[1]]].map(([u, v]) => `${X(u)},${Y(v)}`).join(' ')}
-                              fill="none" stroke={VALIDO} strokeWidth="1.4" />
-                    <circle cx={X(PROY[0])} cy={Y(PROY[1])} r="6.5" fill={VALIDO} />
-                    <text x={X(PROY[0]) - 4} y={Y(PROY[1]) - 16} style={{ ...ej, fill: VALIDO }}>✓ P(ũ): mueve Q₁ y Q₂</text>
-                </g>
-            )}
-            <text x={W - 6} y={H - 6} textAnchor="end" style={{ ...ej, fontSize: pub ? 17 : 15 }}>esquema con dos pasos de tiempo</text>
         </svg>
     );
 }
@@ -186,7 +185,7 @@ function Barrera({ fase, l, pub }) {
     const t = fase === BARRERA ? Math.min(1, l / 1.8) : 1;
     const borde = fase >= BARRERA + 1;
     return (
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxHeight: pub ? 420 : 400 }}>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxHeight: 440 }}>
             <defs>
                 <pattern id="bf-raya" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                     <line x1="0" y1="0" x2="0" y2="8" stroke={PLUMA} strokeWidth="1.4" strokeOpacity="0.5" />
@@ -231,22 +230,21 @@ export default function A3R11({ theme = 'dark', entrada = 1 }) {
     const { fase, l, ir } = useFases(FASES.map(x => x.dur), entrada < 0);
     const saltar = k => ir(k, reducida());
     const pub = usePublica();
-    const gris = theme === 'dark' ? '#95A7B6' : '#6E7F8D';
+    const gris = theme === 'dark' ? '#95A7B6' : '#6E7F8D';     // gris de los rótulos dentro de KaTeX (no acepta variables CSS)
     const F = FASES[fase];
-    const eq = F.eq(gris);
-    const tira = fase >= BARRERA;
     return (
-        <SlideLayout title="Optimización con restricciones: inicio, gradiente y barrera" theme={theme} justify="flex-start">
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.12fr) minmax(0, 0.88fr)', gap: 30, alignItems: 'start' }}>
+        <SlideLayout title="Restricciones: por qué no proyectar" theme={theme} justify="flex-start">
+            <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-accent)', fontWeight: 600 }}>
+                {fase + 1} · {F.n}
+            </p>
+            {/* la ecuación de la fase, arriba y a todo el ancho */}
+            <div style={{ '--a3-fs-ec-compacta': pub ? (fase === 0 ? '24px' : '27px') : '23px', minHeight: pub ? 140 : 130 }}>
+                <Eq math={F.eq(gris)} id={F.id} compacta />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 30, alignItems: 'start' }}>
                 <div>
-                    <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-accent)', fontWeight: 600 }}>
-                        {fase + 1} · {F.n}
-                    </p>
-                    <div style={{ '--a3-fs-ec-compacta': pub ? (fase === 2 ? '20px' : '23px') : '21px', minHeight: fase < BARRERA && !pub ? 150 : 0 }}>
-                        {eq ? <Eq math={eq} compacta /> : <Eq math={eqBarrera} id="barrera" compacta />}
-                    </div>
-                    {fase >= BARRERA && (
-                        <p style={{ ...eti, margin: '-6px 0 8px', textAlign: 'center' }}>
+                    {fase === BARRERA && (
+                        <p style={{ ...eti, margin: '0 0 8px' }}>
                             <InlineMath math="\mathbf c(u)\ge0" />: todas las desigualdades de <InlineMath math="\mathcal U_{ad}" />
                             <span className="a3-completa"> (cotas, tanque y ciclo)</span>; <InlineMath math="s_i" />: holgura
                         </p>
@@ -254,27 +252,9 @@ export default function A3R11({ theme = 'dark', entrada = 1 }) {
                     <p style={{ margin: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.42 }}>{pub ? F.p : F.d}</p>
                 </div>
                 <div onClick={() => saltar(fase + 1 < FASES.length ? fase + 1 : 0)} title="clic: siguiente fase" style={{ cursor: 'pointer' }}>
-                    {fase < BARRERA ? <Proyeccion fase={fase} l={l} pub={pub} /> : <Barrera fase={fase} l={l} pub={pub} />}
+                    {fase < BARRERA ? <Esquema fase={fase} l={l} pub={pub} /> : <Barrera fase={fase} l={l} pub={pub} />}
                 </div>
             </div>
-
-            <div style={{ marginTop: 10, opacity: tira ? 1 : 0.32, transition: 'opacity 0.5s' }}>
-                <p style={{ margin: '0 0 6px', fontSize: 'var(--a3-fs-seccion)', color: 'var(--sl-accent)' }}>
-                    El método: región de confianza con barrera <Cita k="byrd1999interior" />, sin proyectar (lámina siguiente)
-                </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }}>
-                    {pasos.map(([t, d], i) => {
-                        const activo = fase >= BARRERA;   // con cuatro fases la tira entera entra con la barrera
-                        return (
-                            <div key={t} style={{ borderTop: `2px solid ${activo ? 'var(--a3-agua)' : 'var(--a3-filete)'}`, paddingTop: 6, opacity: !tira || activo ? 1 : 0.45 }}>
-                                <p style={{ margin: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', fontWeight: 600 }}>{i + 1}. {t}</p>
-                                <p style={{ margin: '4px 0 0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)', lineHeight: 1.35 }}>{d}</p>
-                            </div>
-                        );
-                    })}
-                </div>
-            </div>
-
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${FASES.length}, 1fr)`, gap: 12, marginTop: 'auto', paddingTop: 10 }}>
                 {FASES.map((x, k) => (
                     <button key={x.n} onClick={() => saltar(k)} title={`ir a: ${x.n}`}
@@ -327,11 +307,12 @@ export default function A3R11({ theme = 'dark', entrada = 1 }) {
                 <p>La fila <InlineMath math="n" /> del tanque contiene <InlineMath math="Q_1,\dots,Q_n" />: cambiar un caudal{' '}
                     <InlineMath math="Q_k" /> mueve el nivel en todos los pasos siguientes, y cada ventana del ciclo mezcla tres caudales.
                     Recortar una componente puede violar una restricción treinta pasos después, así que la proyección tiene que mover
-                    varios caudales a la vez; ya no se separa por componentes. En el esquema de la lámina (dos pasos, caudales normalizados):
-                    desde <InlineMath math="\tilde u=(-0.25,\,0.35)" />, recortar da <InlineMath math="(0,\,0.35)" />, con{' '}
-                    <InlineMath math="q_1+q_2=0.35<0.7" />; la proyección exacta es <InlineMath math="(0.05,\,0.65)" />, el pie de la
-                    perpendicular al corte <InlineMath math="q_1+q_2=0.7" />, con <InlineMath math="\tilde u-P(\tilde u)=-0.3\,(1,1)" />:
-                    multiplicador 0.3 ≥ 0 y única restricción activa, así que cumple las KKT de la proyección.</p>
+                    varios caudales a la vez; ya no se separa por componentes. En el esquema de la lámina (el de la siguiente): desde{' '}
+                    <InlineMath math={`u_k=(${UK.join(',\\,')})`} />, el paso con <InlineMath math={`\\rho=${RHO}`} /> llega a{' '}
+                    <InlineMath math={`\\tilde u=(${f2(UT[0])},\\,${f2(UT[1])})`} />; recortar da <InlineMath math="(1,\,1)" />, con{' '}
+                    <InlineMath math="u_1+u_2=2>1.25" />; la proyección exacta es <InlineMath math={`(${f2(PROY[0])},\\,${f2(PROY[1])})`} />, el pie de la
+                    perpendicular al lado <InlineMath math="u_1+u_2=1.25" />, con <InlineMath math={`\\tilde u-P(\\tilde u)=${f2(EXCESO)}\\,(1,1)`} />:
+                    multiplicador ≥ 0 y única restricción activa, así que cumple las KKT de la proyección.</p>
                 <h4>6. Las dos formulaciones</h4>
                 <p><b>Gradiente (conjugado) proyectado:</b> necesita <InlineMath math="P_{\mathcal U_{ad}}" /> en cada paso, es decir, un problema
                     cuadrático con 360 restricciones por iteración, resuelto con precisión suficiente para no salir del conjunto; además,

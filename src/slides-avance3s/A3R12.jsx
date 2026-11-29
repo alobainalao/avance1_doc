@@ -6,12 +6,13 @@ import { useFases, reducida, suave, tramo, lerp } from '../slides-avance3/anim.j
 import { usePublica, Notas } from '../slides-avance3/version.jsx';
 import { TC2D } from '../slides-avance3/trustConstr2d.js';
 
-// Versión simplificada (copia de slides-avance3/A3D16.jsx). Revisión del 28-nov-2026: ocho fases que responden a las
-// preguntas del método —el problema, inicio y gradiente, dirección y longitud del paso, aceptar o rechazar, la barrera, por
-// qué el paso se curva junto al borde, μ → 0 y la convergencia (χ, KKT)—, cada una con UNA ecuación principal, la figura y
-// una explicación breve; el registro del optimizador y las reglas de SciPy 1.17.1 (equality_constrained_sqp.py, 50–56 y
-// 192–208: ρ y el radio; tr_interior_point.py: τ = 0.995, μ ← 0.2 μ, Δ ← máx(Δ₀, 5Δ)) solo en la versión de estudio. La
-// figura conserva sus nueve fases internas (FIG_*): la primera fase de la lámina recorre las dos primeras de la figura.
+// Versión simplificada (copia de slides-avance3/A3D16.jsx). Revisión del 28-nov-2026 (2.ª, pedida por el usuario): seis
+// fases —inicio y paso (modelo cuadrático en la región de confianza), aceptar o rechazar, la barrera, por qué el paso se curva
+// junto al borde, μ → 0 y la convergencia (χ, KKT)—; el conjunto admisible y por qué no proyectar van en la lámina anterior,
+// con el mismo esquema 2D. Cada fase con UNA ecuación arriba y a todo el ancho, la figura y una explicación breve; el registro
+// del optimizador y las reglas de SciPy 1.17.1 (equality_constrained_sqp.py, 50–56 y 192–208: ρ y el radio;
+// tr_interior_point.py: τ = 0.995, μ ← 0.2 μ, Δ ← máx(Δ₀, 5Δ)) solo en la versión de estudio. La figura conserva sus nueve
+// fases internas (FIG_*); la lámina empieza en la cuarta (FIG0 = 3), con las tres primeras ya dibujadas.
 // Del punto inicial al óptimo (tesis, Cap. III: algoritmo de optimización y eq:criticidad). La figura es una
 // ilustración en 2D con iterados REALES de trust-constr (codigo/scripts/exportar_trust_constr_2d.py: mismo algoritmo y
 // opciones que la serie 33, sobre un cuadrático con cotas y dos restricciones acopladas); no es la corrida del acuífero.
@@ -64,45 +65,27 @@ const TRAMOS = {
 };
 // ecuación principal de cada fase (una por fase)
 const EQS = [
-    String.raw`\mathcal U_{ad}=\{u\in\mathbb R^{73}:\ c_i(u)\ge0,\ i=1,\dots,360\},\qquad \min_{u\in\mathcal U_{ad}}\hat J(u)`,
-    String.raw`u_0\in\mathcal U_{ad},\qquad \nabla\hat J(u_0)=\partial_uJ+(\partial_uR)^{\!\top}\psi`,
-    String.raw`p_k=\arg\min_{\|p\|_s\le\Delta_k}\ m_k(p),\qquad m_k(p)=\hat J(u_k)+\nabla\hat J(u_k)^{\!\top}p+\tfrac12\,p^{\!\top}B_k\,p`,
+    String.raw`p_k=\arg\min_{\|p\|_s\le\Delta_k}\ m_k(p),\qquad m_k(p)=\hat J(u_k)+\nabla\hat J(u_k)^{\!\top}p+\tfrac12\,p^{\!\top}B_k\,p,\qquad u_0\in\mathcal U_{ad}`,
     String.raw`\rho_k=\frac{\hat J(u_k)-\hat J(u_k+p_k)}{m_k(0)-m_k(p_k)},\qquad u_{k+1}=\begin{cases}u_k+p_k&\rho_k>\eta\\ u_k&\text{si no, y }\Delta\downarrow\end{cases}`,
     String.raw`\min_{u}\ \hat J(u)-\mu\sum_{i}\log c_i(u),\qquad \mu\leftarrow\mu/5\ \text{al resolver cada subproblema}`,
     String.raw`\nabla\big(-\mu\log c_1\big)=-\frac{\mu}{c_1}\,\nabla c_1,\qquad \nabla^2\big(-\mu\log c_1\big)=\frac{\mu}{c_1^2}\,\nabla c_1\nabla c_1^{\!\top}`,
     String.raw`\lambda_i\,s_i=\mu\ \xrightarrow{\ \mu\to0\ }\ \lambda_i\,c_i(\hat u)=0,\qquad c_1\approx\mu/\lambda`,
     String.raw`\chi(u_k)=\big\|\,u_k-P_{\mathcal U_{ad}}\big(u_k-\nabla\hat J(u_k)\big)\big\|_\infty<10^{-4}`,
 ];
-const DUR0 = [1.4, 2.2];       // las dos fases de la figura que recorre la primera fase de la lámina
 const FASES = [
-    { n: 'El problema', dur: DUR0[0] + DUR0[1],
-      p: <>Minimizar <InlineMath math="\hat J" /> dentro de <InlineMath math="\mathcal U_{ad}" />: cotas y restricciones <b style={{ color: RIEGO }}>acopladas</b> (el
-          tanque). El mínimo libre de <InlineMath math="\hat J" /> cae fuera: el óptimo estará en el borde.</>,
-      d: <>El conjunto admisible es la intersección de las cotas <InlineMath math="0\le u_i\le1" /> (como{' '}
-          <InlineMath math="0\le Q_n\le\overline Q_n" />) con dos restricciones <b style={{ color: RIEGO }}>acopladas</b>, que
-          mezclan las dos variables (como el tanque, que mezcla todos los caudales anteriores). Lo rayado no es admisible. Las curvas de
-          nivel de <InlineMath math="\hat J" />: en cada elipse <InlineMath math="\hat J" /> es constante y baja hacia el centro. El mínimo
-          sin restricciones cae fuera del conjunto, así que el óptimo admisible estará en el borde.</> },
-    { n: 'Inicio y gradiente', dur: 2.0,
-      p: <>Se parte de <InlineMath math="u_0" /> admisible. <InlineMath math="-\nabla\hat J(u_0)" /> es perpendicular a la curva de
-          nivel y señala hacia donde <InlineMath math="\hat J" /> baja más rápido; lo da el adjunto.</>,
-      d: <>Se parte de un punto admisible <InlineMath math="u_0" /> (en las corridas, el caudal estándar con{' '}
-          <InlineMath math="z_p=-600" /> m, llevado al interior). <InlineMath math="-\nabla\hat J(u_0)" /> es perpendicular a la curva
-          de nivel que pasa por <InlineMath math="u_0" /> y señala hacia donde <InlineMath math="\hat J" /> baja más rápido. En el
-          acuífero, <InlineMath math="\nabla\hat J=\partial_uJ+(\partial_ue)^*\psi" /> sale de una resolución adjunta{' '}
-          <InlineMath math="\psi" /> (láminas del adjunto); aquí <InlineMath math="\hat J" /> es cuadrático y el gradiente es analítico. El
-          adjunto no da la dirección del paso: da el gradiente con el que se arma el modelo.</> },
-    { n: 'Dirección y longitud', dur: 3.0,
-      p: <>El paso minimiza un modelo cuadrático de <InlineMath math="\hat J" /> (gradiente y curvatura BFGS) dentro de la región de confianza{' '}
-          <InlineMath math="\|p\|_s\le\Delta" />: la dirección la fija el modelo, la longitud el radio. Junto a las cotas la región es una elipse
-          pequeña; el primer paso llega a su borde ({pp.norma.toFixed(2)}).</>,
-      d: <>Cada paso minimiza un modelo cuadrático de <InlineMath math="\hat J" /> (gradiente y curvatura BFGS) con{' '}
-          <InlineMath math="\|p\|\le\Delta" />: la región de confianza, donde el modelo es fiable; <InlineMath math="\Delta_0=1" />. La
-          dirección no es −∇Ĵ: la curvatura <InlineMath math="B_k" /> la gira hacia el mínimo del modelo. La
-          norma cuenta también el cambio relativo de cada holgura <InlineMath math="s_i=c_i(u)" />: junto a las cotas{' '}
-          <InlineMath math="u\ge0" /> (holguras {pp.holguras_x0[0]} y {pp.holguras_x0[1]}) la región es una elipse pequeña (semiejes{' '}
-          {REG[0].semiejes[0].toFixed(2)} y {REG[0].semiejes[1].toFixed(2)}) y el primer paso, que llega a su borde, mide{' '}
-          {pp.norma.toFixed(2)}. Empezar con prudencia evita fiarse del modelo lejos de donde se construyó.</> },
+    { n: 'Inicio y paso', dur: 3.0,
+      p: <>Se parte de <InlineMath math="u_0" /> admisible, en el interior. Con <InlineMath math="\nabla\hat J(u_k)" /> (una resolución adjunta) y la
+          curvatura <InlineMath math="B_k" /> (BFGS) se arma un modelo cuadrático; el paso lo minimiza en la región de confianza{' '}
+          <InlineMath math="\|p\|_s\le\Delta" />: la dirección la fija el modelo, la longitud el radio. El primer paso llega a su borde
+          ({pp.norma.toFixed(2)}).</>,
+      d: <>Se parte de un punto admisible <InlineMath math="u_0" /> (en las corridas, el caudal estándar con <InlineMath math="z_p=-600" /> m, llevado
+          al interior). <InlineMath math="\nabla\hat J=\partial_uJ+(\partial_ue)^*\psi" /> sale de una resolución adjunta; aquí{' '}
+          <InlineMath math="\hat J" /> es cuadrático y el gradiente es analítico. El gradiente no es la dirección del paso: con él y con la
+          curvatura BFGS <InlineMath math="B_k" /> se arma el modelo <InlineMath math="m_k" />, y el paso lo minimiza con{' '}
+          <InlineMath math="\|p\|_s\le\Delta" />, <InlineMath math="\Delta_0=1" />: la región donde el modelo es fiable. La norma cuenta también el
+          cambio relativo de cada holgura <InlineMath math="s_i=c_i(u)" />: junto a las cotas <InlineMath math="u\ge0" /> (holguras{' '}
+          {pp.holguras_x0[0]} y {pp.holguras_x0[1]}) la región es una elipse pequeña (semiejes {REG[0].semiejes[0].toFixed(2)} y{' '}
+          {REG[0].semiejes[1].toFixed(2)}) y el primer paso, que llega a su borde, mide {pp.norma.toFixed(2)}.</> },
     { n: 'Aceptar o rechazar', dur: 2.6,
       p: <><InlineMath math="\rho" /> = reducción real / reducción predicha. Fue{' '}
           <InlineMath math={`\\rho=${ITS[1].rho.toFixed(2)}\\ge0.9`} />: se acepta, <InlineMath math="u_{k+1}=u_k+p_k" />, y el radio crece a{' '}
@@ -151,9 +134,11 @@ const FASES = [
           → <InlineMath math={`\\lambda=${OPT.lambda_lin[0].toFixed(2)}`} />): la complementariedad perturbada{' '}
           <InlineMath math="\lambda_1s_1=\mu" /> que con μ → 0 da <InlineMath math="\lambda_1c_1=0" />. Aquí χ &lt; 10⁻⁴ en la iteración {PARO.k}.</> },
 ];
-// fase de la figura (0…8) y su tiempo local a partir de la fase de la lámina (0…7)
-const figura = (fase, l) => (fase === 0 ? (l >= DUR0[0] ? [1, l - DUR0[0]] : [0, l]) : [fase + 1, l]);
-const DURF = [DUR0[0], DUR0[1], ...FASES.slice(1).map(x => x.dur)];
+// fase de la figura (0…8) y su tiempo local a partir de la fase de la lámina (0…5): la lámina empieza en la fase 3 de la
+// figura (el conjunto, las curvas de nivel, u₀ y −∇Ĵ ya dibujados; el conjunto y por qué no proyectar están en la anterior)
+const FIG0 = 3;
+const figura = (fase, l) => [fase + FIG0, l];
+const DURF = [1, 1, 1, ...FASES.map(x => x.dur)];
 const FIN = 8;                 // última fase de la figura (óptimo y KKT)
 
 // Posición en el registro del optimizador (real, con fracción) para la fase y el tiempo local.
@@ -320,7 +305,7 @@ function Figura({ fase, P: avance, l }) {
                         );
                     })}
                     {fase < FIN && fase !== 6 && (
-                        <text x={sx(ccAct.x[0]) - 14} y={sy(ccAct.x[1]) + 6} textAnchor="end" style={{ fill: RIEGO }} opacity={fCC}>
+                        <text x={sx(ccAct.x[0]) + 16} y={sy(ccAct.x[1]) + 6} style={{ fill: RIEGO }} opacity={fCC}>
                             ◇ μ = {sci(ccAct.mu)}
                         </text>
                     )}
@@ -485,17 +470,18 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
     const pub = usePublica();
     return (
         <SlideLayout title="Algoritmo: región de confianza con barrera" theme={theme} justify="flex-start">
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)', gap: 28, alignItems: 'start' }}>
+            <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-accent)', fontWeight: 600 }}>
+                {fase + 1} · {FASES[fase].n}
+            </p>
+            {/* la ecuación de la fase, arriba y a todo el ancho */}
+            <div style={{ margin: '0 0 4px', '--a3-fs-ec-compacta': pub ? '25px' : '22px', minHeight: pub ? 74 : 66 }}>
+                <Eq math={EQS[fase]} id={fase === FASES.length - 1 ? 'criticidad' : undefined} compacta />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)', gap: 28, alignItems: 'start' }}>
                 <div onClick={() => saltar(fase + 1 < FASES.length ? fase + 1 : 0)} title="clic: siguiente fase" style={{ cursor: 'pointer' }}>
                     <Figura fase={fig} P={avance} l={lf} />
                 </div>
                 <div>
-                    <p style={{ margin: '0 0 4px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-accent)', fontWeight: 600 }}>
-                        {fase + 1} · {FASES[fase].n}
-                    </p>
-                    <div style={{ margin: '0 0 6px', '--a3-fs-ec-compacta': pub ? '19px' : '18px' }}>
-                        <Eq math={EQS[fase]} id={fase === FASES.length - 1 ? 'criticidad' : undefined} compacta />
-                    </div>
                     <p style={{ margin: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.42 }}>
                         {pub ? FASES[fase].p : FASES[fase].d}
                     </p>
@@ -519,7 +505,7 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${FASES.length}, minmax(0, 1fr))`, gap: 10, marginTop: 'auto' }}>
                 {FASES.map((x, k) => (
                     <button key={x.n} onClick={() => saltar(k)} title={`ir a: ${x.n}`}
-                            style={{ all: 'unset', cursor: 'pointer', fontFamily: 'var(--a3-sans)', fontSize: pub ? 16 : 14, lineHeight: 1.2,
+                            style={{ all: 'unset', cursor: 'pointer', fontFamily: 'var(--a3-sans)', fontSize: pub ? 17 : 15, lineHeight: 1.2,
                                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                                      color: k === fase ? 'var(--sl-accent)' : 'var(--sl-muted)', fontWeight: k === fase ? 600 : 400 }}>
                         <span style={{ display: 'block', height: 3, background: 'var(--a3-filete, #C9D3DB)', marginBottom: 5 }}>

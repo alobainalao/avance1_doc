@@ -247,7 +247,7 @@ export function Controles({ reloj, rotulo }) {
             <input type="range" min={reloj.t0} max={reloj.t1} step={1} value={t} onChange={e => reloj.ir(Number(e.target.value))}
                    onPointerUp={e => e.target.blur()} aria-label="instante" style={{ flex: 1, accentColor: 'var(--sl-accent)', cursor: 'pointer' }} />
             <span style={{ ...estilo, minWidth: 150, fontVariantNumeric: 'tabular-nums' }}>
-                {reloj.atras ? 'τ' : 't'} = {dias.toFixed(1)} días{rotulo ? ` ${rotulo}` : ''}
+                t = {dias.toFixed(1)} días{rotulo ? ` ${rotulo}` : ''}
             </span>
         </div>
     );

@@ -52,7 +52,7 @@ const avance3sSlides = [
     { id: 15, title: 'El sistema adjunto se resuelve hacia atrás', component: A3D09, duration: 75, section: 'Adjunto', special: null }, // [20]
     { id: 16, title: 'Del adjunto al gradiente', component: A3D10, duration: 60, section: 'Adjunto', special: null },               // [21]
     { id: 17, title: 'Verificación del gradiente', component: A3R09, duration: 60, section: 'Adjunto', special: null },             // [22]
-    { id: 18, title: 'Los cinco adjuntos', component: A3R10, duration: 50, section: 'Adjunto', special: null },                     // [23]–[25]
+    { id: 18, title: 'Los adjuntos del modelo MRMT por bloques', component: A3R10, duration: 50, section: 'Adjunto', special: null },                     // [23]–[25]
     { id: 19, title: 'Restricciones: por qué no proyectar', component: A3R11, duration: 60, section: 'Optimización', special: null }, // [27]
     { id: 20, title: 'Algoritmo: región de confianza con barrera', component: A3R12, duration: 90, section: 'Optimización', special: null }, // [28]
     { id: 21, title: 'Convergencia y controles', component: A3R13, duration: 75, section: 'Resultados', special: null },            // [29]–[36]
