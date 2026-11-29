@@ -88,38 +88,34 @@ function Grafica() {
     );
 }
 
-const Paso = ({ n, titulo, children }) => (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}>
-        <span style={{ fontFamily: 'var(--a3-sans)', fontWeight: 700, color: 'var(--a3-agua)', fontSize: 'var(--a3-fs-etiqueta)' }}>{n}</span>
-        <div style={{ flex: 1, minWidth: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.35 }}>
-            <b style={{ fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)' }}>{titulo}</b><br />{children}
+// Cada paso es una fila: número y título a la izquierda, su contenido a todo lo ancho (29-nov: la ecuación del paso 2 quedaba
+// cortada en la columna estrecha).
+const Paso = ({ n, titulo, sub, children }) => (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', alignSelf: 'center' }}>
+        <span style={{ fontFamily: 'var(--a3-sans)', fontWeight: 700, color: 'var(--a3-agua)', fontSize: 'var(--a3-fs-seccion)' }}>{n}</span>
+        <div style={{ minWidth: 0, lineHeight: 1.3 }}>
+            <p style={{ margin: 0, fontFamily: 'var(--a3-sans)', fontWeight: 600, fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-text)' }}>{titulo}</p>
+            <p style={{ margin: '2px 0 0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)' }}>{sub}</p>
+            {children}
         </div>
     </div>
 );
 
 export default function A3R09({ theme = 'dark' }) {
     const A0 = AZAR.length ? AZAR[0].adjunto : null;
+    const eq1 = A0 !== null ? `${eqAdj}=${texE(A0)}` : eqAdj;
     return (
         <SlideLayout title="Verificación del gradiente: ¿el adjunto da la derivada de Ĵ?" theme={theme} justify="flex-start">
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: 26, alignItems: 'center' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <Paso n="1" titulo="Proyección del gradiente en una dirección al azar">
-                        Un directo y un adjunto dan <InlineMath math="\nabla\hat J(u^0)" />; se proyecta en una dirección <InlineMath math="d" /> al azar de los 73
-                        controles:
-                        <Eq math={eqAdj} compacta />
-                        {A0 !== null && <>En el control inicial, <InlineMath math={`\\nabla\\hat J(u^0)\\cdot d=${texE(A0)}`} />.</>}
-                    </Paso>
-                    <Paso n="2" titulo="Se toma como verdadera en el cociente centrado">
-                        Si el adjunto es exacto, la diferencia es solo el truncamiento del cociente:
-                        <div style={{ '--a3-fs-ec-compacta': '21px' }}><Eq math={eqFD} compacta /></div>
-                    </Paso>
-                    <Paso n="3" titulo="Experimento: e(δ) frente a δ">
-                        Dos simulaciones por δ; en log-log, δ² es una recta de pendiente 2.
-                    </Paso>
-                </div>
-                <div style={{ minWidth: 0 }}><Grafica /></div>
-            </div>
-            <p style={{ margin: '10px 0 0', padding: '8px 14px', borderLeft: '5px solid var(--a3-valido)', fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.35 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '330px minmax(0, 1fr)', columnGap: 24, rowGap: 4, alignItems: 'center' }}>
+                <Paso n="1" titulo="Proyección del gradiente en una dirección al azar"
+                      sub={<>un directo y un adjunto dan <InlineMath math="\nabla\hat J(u^0)" />; <InlineMath math="d" />: dirección al azar de los 73 controles</>} />
+                <div style={{ '--a3-fs-ec-compacta': '25px' }}><Eq math={eq1} compacta /></div>
+                <Paso n="2" titulo="Se toma como verdadera en el cociente centrado"
+                      sub="si el adjunto es exacto, la diferencia es solo el truncamiento del cociente" />
+                <div style={{ '--a3-fs-ec-compacta': '25px' }}><Eq math={eqFD} compacta /></div>
+                <Paso n="3" titulo="Experimento: e(δ) frente a δ"
+                      sub="dos simulaciones por δ; en log-log, δ² es una recta de pendiente 2">
+                    <p style={{ margin: '12px 0 0', padding: '4px 0 4px 12px', borderLeft: '4px solid var(--a3-valido)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-text)', lineHeight: 1.35 }}>
                 {!AN ? <>Pendiente: el barrido en δ.</>
                     : AN.asin.length
                         ? <>Para δ ≤ {AN.asin[0].delta}, <InlineMath math="e" /> cae con pendiente {AN.pendAsin.toFixed(1)}: el decaimiento cuadrático, hasta un
@@ -128,6 +124,9 @@ export default function A3R09({ theme = 'dark' }) {
                         : <>El barrido no muestra todavía un tramo de pendiente 2.</>}
                 <span className="a3-completa"> Verifica las derivadas, no el error de la malla ni del paso de tiempo.</span>
             </p>
+                </Paso>
+                <div style={{ maxWidth: 600, width: '100%' }}><Grafica /></div>
+            </div>
             <Notas titulo="Verificación del gradiente, paso a paso">
                 <h4>1. Qué gradiente calcula el adjunto</h4>
                 <p>
