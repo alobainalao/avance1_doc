@@ -14,6 +14,11 @@ import { TC2D } from '../slides-avance3/trustConstr2d.js';
 // tr_interior_point.py: τ = 0.995, μ ← 0.2 μ, Δ ← máx(Δ₀, 5Δ)) solo en la versión de estudio. La figura conserva sus nueve
 // fases internas (FIG_*); la lámina usa las fases 3, 4, 5, 7 y 8 (FIGS). Revisión del 29-nov (el usuario no la entendía): cinco
 // fases, el algoritmo en seis líneas con las activas resaltadas (Algoritmo) y textos más cortos; «junto al borde» va en las notas.
+// Revisión del 30-nov (el usuario: «salen cortadas algunas info, mejóralas y que estén mejor explicadas»): en la versión de
+// estudio la columna derecha desbordaba 70–167 px (algoritmo + párrafo largo + registro + cuatro reglas + KKT). Ahora la figura
+// lleva debajo el registro; a la derecha, el algoritmo en seis líneas cortas y la explicación en dos partes, «Qué hace» (el
+// porqué, en palabras) y «En la figura» (lo que se ve), con versión pública (que, fig) y de estudio (queD, figD); de las
+// reglas de SciPy solo la que actúa en la fase. Los textos largos anteriores (d), con todos los números, van a las notas.
 // Del punto inicial al óptimo (tesis, Cap. III: algoritmo de optimización y eq:criticidad). La figura es una
 // ilustración en 2D con iterados REALES de trust-constr (codigo/scripts/exportar_trust_constr_2d.py: mismo algoritmo y
 // opciones que la serie 33, sobre un cuadrático con cotas y dos restricciones acopladas); no es la corrida del acuífero.
@@ -74,9 +79,17 @@ const EQS = [
 ];
 const FASES = [
     { n: 'Modelo y paso', dur: 3.0,
-      p: <>Desde <InlineMath math="u_0" /> admisible: con <InlineMath math="\nabla\hat J(u_k)" /> (un directo y un adjunto) y la curvatura{' '}
-          <InlineMath math="B_k" /> (BFGS) se arma un modelo cuadrático <InlineMath math="m_k" />. El paso lo minimiza sin salir de la región de
-          confianza <InlineMath math="\|p\|\le\Delta" />, donde el modelo es fiable. El primer paso llega a su borde.</>,
+      que: <>Evaluar <InlineMath math="\hat J" /> cuesta una simulación, así que cerca de <InlineMath math="u_k" /> se aproxima con un modelo
+          cuadrático <InlineMath math="m_k" />: gradiente del adjunto y curvatura <InlineMath math="B_k" /> (BFGS). El paso minimiza{' '}
+          <InlineMath math="m_k" /> solo dentro de la región de confianza <InlineMath math="\|p\|\le\Delta" />, donde el modelo es fiable.</>,
+      fig: <>En <InlineMath math="u_0" /> la región (punteada) es pequeña y el primer paso llega a su borde.</>,
+      queD: <>Cada evaluación de <InlineMath math="\hat J" /> es una simulación, así que cerca de <InlineMath math="u_k" /> se sustituye por un
+          modelo cuadrático <InlineMath math="m_k" />, hecho con el gradiente (un directo y un adjunto) y una curvatura <InlineMath math="B_k" />{' '}
+          aprendida de gradientes anteriores (BFGS). El paso minimiza <InlineMath math="m_k" /> dentro de la región de confianza{' '}
+          <InlineMath math="\|p\|_s\le\Delta" />: el modelo solo se cree cerca de <InlineMath math="u_k" />.</>,
+      figD: <>La región de <InlineMath math="u_0" /> (Δ₀ = 1) es una elipse pequeña porque <InlineMath math="u_0" /> está cerca de las cotas: la
+          norma cuenta el cambio relativo de cada holgura. El primer paso llega a su borde; la flecha gris, <InlineMath math="-\nabla\hat J" />,
+          no es la dirección del paso.</>,
       d: <>Se parte de un punto admisible <InlineMath math="u_0" /> (en las corridas, el caudal estándar con <InlineMath math="z_p=-600" /> m, llevado
           al interior). <InlineMath math="\nabla\hat J=\partial_uJ+(\partial_ue)^*\psi" /> sale de una resolución adjunta; aquí{' '}
           <InlineMath math="\hat J" /> es cuadrático y el gradiente es analítico. El gradiente no es la dirección del paso: con él y con la
@@ -86,9 +99,17 @@ const FASES = [
           {pp.holguras_x0[0]} y {pp.holguras_x0[1]}) la región es una elipse pequeña (semiejes {REG[0].semiejes[0].toFixed(2)} y{' '}
           {REG[0].semiejes[1].toFixed(2)}) y el primer paso, que llega a su borde, mide {pp.norma.toFixed(2)}.</> },
     { n: 'Aceptar o rechazar', dur: 2.6,
-      p: <><InlineMath math="\rho" /> compara lo que bajó <InlineMath math="\hat J" /> con lo que predijo el modelo. Si es grande, el modelo es
-          bueno: se acepta y <InlineMath math="\Delta" /> crece; si es casi cero, se rechaza y <InlineMath math="\Delta" /> baja. Aquí{' '}
-          <InlineMath math={`\\rho=${ITS[1].rho.toFixed(2)}`} />: se acepta y el radio crece a {fmtD(ITS[1].delta_nuevo)}.</>,
+      que: <>El modelo es una aproximación: se simula <InlineMath math="u_k+p_k" /> y <InlineMath math="\rho" /> compara lo que bajó{' '}
+          <InlineMath math="\hat J" /> con lo que predijo el modelo. <InlineMath math="\rho\approx1" />: acertó, se acepta y Δ crece.{' '}
+          <InlineMath math="\rho\approx0" />: falló, se rechaza y Δ baja.</>,
+      fig: <><InlineMath math={`\\rho=${ITS[1].rho.toFixed(2)}`} />: se acepta y el radio pasa de 1 a {fmtD(ITS[1].delta_nuevo)}, que cubre toda la
+          figura.</>,
+      queD: <>El modelo puede equivocarse, así que cada paso se comprueba simulando <InlineMath math="u_k+p_k" />: <InlineMath math="\rho" /> =
+          reducción real / reducción predicha. <InlineMath math="\rho" /> grande: el modelo acertó, se acepta y Δ crece. Casi cero o negativo:
+          falló, se queda en <InlineMath math="u_k" /> y Δ baja. Acepte o no, BFGS aprende curvatura de la diferencia de gradientes.</>,
+      figD: <><InlineMath math={`\\rho_1=${ITS[1].rho.toFixed(2)}`} />: se acepta y Δ ← máx(7‖p‖, Δ) = {fmtD(ITS[1].delta_nuevo)}, que cubre toda la
+          figura; el segundo paso ya lo decide el mínimo del modelo (<InlineMath math="\hat J" />: {ITS[1].J.toFixed(2)} → {ITS[2].J.toFixed(2)}).
+          En este ejemplo no se rechazó ningún paso.</>,
       d: <><InlineMath math="\rho" /> = reducción real / reducción predicha por el modelo. Con{' '}
           <InlineMath math={`\\rho_1=${ITS[1].rho.toFixed(2)}\\ge${RG.rho_grande}`} /> el modelo es fiable y{' '}
           <InlineMath math={`\\Delta\\leftarrow\\max(${RG.crece_grande}\\|p\\|,\\Delta)=${fmtD(ITS[1].delta_nuevo)}`} />: la región
@@ -98,15 +119,32 @@ const FASES = [
           da pasos malos, sino muchos y lentos. Aquí no se rechazó ninguno. En cada punto evaluado (aceptado o no) la BFGS se actualiza con{' '}
           <InlineMath math="(p,\ \nabla\hat J(u_k+p)-\nabla\hat J(u_k))" />: la curvatura se aprende de los gradientes, sin Hessiana.</> },
     { n: 'Barrera μ', dur: 4.0,
-      p: <>El modelo no es de <InlineMath math="\hat J" /> sino de <InlineMath math="\hat J-\mu\sum_i\log s_i" />: por eso los pasos quedan
-          dentro (lámina anterior). Para cada μ hay un mínimo ◇; el iterado lo persigue y, al alcanzarlo, μ ← μ/5.</>,
+      que: <>Para no salir nunca de <InlineMath math="\mathcal U_{ad}" />, el modelo no es de <InlineMath math="\hat J" /> sino de{' '}
+          <InlineMath math="\hat J-\mu\sum_i\log s_i" />, con <InlineMath math="s_i" /> la holgura de cada restricción. El logaritmo se
+          dispara junto al borde, así que su mínimo ◇ queda dentro.</>,
+      fig: <>El iterado persigue el ◇ de μ = 0.1; al alcanzarlo, μ ← μ/5 y el ◇ se acerca al borde.</>,
+      queD: <>Para que ningún iterado salga de <InlineMath math="\mathcal U_{ad}" />, el modelo no es de <InlineMath math="\hat J" /> sino de la
+          función con barrera <InlineMath math="\hat J-\mu\sum_i\log s_i" />, con <InlineMath math="s_i=c_i(u)" /> la holgura de la restricción{' '}
+          <InlineMath math="i" /> (lo que falta para su borde). Como <InlineMath math="-\log s_i\to+\infty" /> cuando{' '}
+          <InlineMath math="s_i\to0" />, su mínimo ◇ está dentro del conjunto, más lejos del borde cuanto mayor es μ. Los pasos persiguen
+          ese ◇; resuelto el subproblema, μ ← μ/5.</>,
+      figD: <>El iterado 3 llega junto al ◇ de μ = 0.1. En la iteración 4 no se mueve: solo baja μ a 0.02 (y Δ se multiplica por 5). El paso 5
+          persigue el nuevo ◇, más cerca del lado <InlineMath math="u_1+u_2\le1.25" />.</>,
       d: <>Para cada μ, <InlineMath math="\hat J-\mu\sum\log s_i" /> tiene un mínimo dentro del conjunto (◇): el logaritmo crece sin
           cota cuando una holgura <InlineMath math="s_i\to0" />, así que el borde no se alcanza. Al bajar μ el ◇ se acerca al borde:
           es el <i>camino central</i>. El iterado 3 ya está junto al ◇ de μ = 0.1; en la iteración 4 no se mueve, solo baja μ a
           0.02 (y <InlineMath math="\Delta" /> se multiplica por 5), y el paso 5 persigue el nuevo ◇.</> },
     { n: 'μ → 0', dur: 0.6 + 0.6 * (PARO.k - 1 - 5) + 0.6,
-      p: <>Cada μ menor deja acercarse más al borde (<InlineMath math="c_1\approx\mu/\lambda" />): los ◇ forman el camino central hasta{' '}
-          <InlineMath math="\hat u" />. Junto al borde el paso se vuelve casi tangente: la barrera frena la parte que saldría.</>,
+      que: <>Se repite: pasos hacia el ◇ del μ actual y μ ← μ/5. Cada μ menor deja acercarse más al borde; los ◇ forman el{' '}
+          <i>camino central</i>, que termina en el óptimo <InlineMath math="\hat u" />.</>,
+      fig: <>Junto al lado activo el paso se vuelve casi paralelo a él: <InlineMath math="-\nabla\hat J" /> apunta hacia afuera y la barrera frena
+          esa parte.</>,
+      queD: <>Se alternan pasos hacia el ◇ del μ vigente y μ ← μ/5. En el camino central la holgura del lado activo es{' '}
+          <InlineMath math="c_1\approx\mu/\lambda" />: cada μ menor deja acercarse más al borde y los ◇ terminan en <InlineMath math="\hat u" />.
+          Junto al lado, <InlineMath math="-\nabla\hat J" /> apunta casi hacia afuera y la barrera empuja hacia adentro: el paso queda casi
+          paralelo al lado.</>,
+      figD: <>Recuadro ×8: el iterado avanza pegado al lado <InlineMath math="u_1+u_2\le1.25" />; la holgura baja de {sci(r6.c1)} a {sci(PARO.c1)}{' '}
+          y χ de {sci(r6.chi)} a {sci(PARO.chi)}.</>,
       d: <>Se alternan μ ← μ/5 y un paso. La barrera deja acercarse hasta <InlineMath math="c_1\approx\mu/\lambda" /> ({sci(r6.c1)} →{' '}
           {sci(PARO.c1)}) y la componente tangencial de <InlineMath math="-\nabla\hat J" />, la única que aún baja{' '}
           <InlineMath math="\hat J" /> sin salir del conjunto, se anula ({sci(Math.abs(r6.gt))} → {sci(Math.abs(PARO.gt))}). χ baja de{' '}
@@ -116,8 +154,15 @@ const FASES = [
           <InlineMath math="\mu/c_1^2" /> en la normal, así que el paso 5 → 6 forma {Math.round(I6.angulo_lado)}° con el lado y conserva la
           distancia (<InlineMath math="c_1" />: {I5.c1.toFixed(3)} → {I6.c1.toFixed(3)}).</> },
     { n: 'Parada: χ', dur: 2.2,
-      p: <>Se para cuando <InlineMath math="\chi<10^{-4}" />: el gradiente proyectado ya no mueve el punto. En el óptimo,{' '}
-          <InlineMath math="-\nabla\hat J" /> es perpendicular al lado activo: ninguna dirección admisible baja <InlineMath math="\hat J" /> (KKT).</>,
+      que: <>χ mide cuánto movería a <InlineMath math="u_k" /> un paso de gradiente proyectado sobre <InlineMath math="\mathcal U_{ad}" />. Si χ = 0,
+          ninguna dirección admisible baja <InlineMath math="\hat J" />: es el óptimo (KKT). Se para con <InlineMath math="\chi<10^{-4}" />.</>,
+      fig: <>En <InlineMath math="\hat u" />, <InlineMath math="-\nabla\hat J" /> es perpendicular al lado activo y apunta hacia afuera.</>,
+      queD: <>χ mide cuánto se movería <InlineMath math="u_k" /> con un paso de gradiente proyectado: bajar por <InlineMath math="-\nabla\hat J" /> y
+          volver a <InlineMath math="\mathcal U_{ad}" />. Si χ = 0, ni la dirección de máximo descenso baja <InlineMath math="\hat J" /> sin salir
+          del conjunto: <InlineMath math="u_k" /> cumple KKT. No usa multiplicadores ni simulaciones extra.</>,
+      figD: <>En <InlineMath math="\hat u" /> la curva de nivel verde toca el lado activo y <InlineMath math="-\nabla\hat J(\hat u)=\lambda a" /> es
+          perpendicular a él, hacia afuera, con <InlineMath math={`\\lambda=${OPT.lambda_lin[0].toFixed(2)}\\ge0`} />, el límite de μ/c₁ en el
+          camino central ({CC.slice(0, 3).map(c => c.mu_c1.toFixed(2)).join(', ')}, …). χ &lt; 10⁻⁴ en la iteración {PARO.k}.</>,
       d: <>χ mide cuánto se movería <InlineMath math="u_k" /> con un paso de gradiente proyectado: es cero si y solo si <InlineMath math="u_k" />{' '}
           cumple KKT. En <InlineMath math="\hat u" /> la curva de nivel toca el lado activo y <InlineMath math="-\nabla\hat J(\hat u)=\lambda a" /> es
           perpendicular a él, hacia afuera: no queda dirección admisible que baje <InlineMath math="\hat J" />. El multiplicador es el
@@ -129,28 +174,38 @@ const FASES = [
 // figura (el conjunto, las curvas de nivel, u₀ y −∇Ĵ ya dibujados; el conjunto y por qué no proyectar están en la anterior)
 // El algoritmo en seis líneas (29-nov, para seguir la lámina): cada fase resalta las líneas que muestra la figura.
 const ALGORITMO = [
-    <>Inicio: <InlineMath math="u_0\in\mathcal U_{ad}" /> en el interior, <InlineMath math="\mu=0.1" />, <InlineMath math="\Delta=1" /></>,
-    <>Gradiente <InlineMath math="\nabla\hat J(u_k)" /> (un directo y un adjunto) y curvatura <InlineMath math="B_k" /> (BFGS)</>,
-    <>Paso <InlineMath math="p_k" />: mínimo del modelo de <InlineMath math="\hat J-\mu\sum_i\log s_i" /> con <InlineMath math="\|p\|\le\Delta" /></>,
-    <><InlineMath math="\rho_k" /> = real / predicha: aceptar o rechazar <InlineMath math="u_k+p_k" />; ajustar <InlineMath math="\Delta" /></>,
-    <>Si el problema con ese μ ya está resuelto: <InlineMath math="\mu\leftarrow\mu/5" /></>,
+    <>Inicio: <InlineMath math="u_0\in\mathcal U_{ad}" /> interior, <InlineMath math="\mu=0.1" />, <InlineMath math="\Delta=1" /></>,
+    <><InlineMath math="\nabla\hat J(u_k)" /> (directo + adjunto) y <InlineMath math="B_k" /> (BFGS)</>,
+    <>Paso: mínimo del modelo con barrera en <InlineMath math="\|p\|\le\Delta" /></>,
+    <><InlineMath math="\rho_k" />: aceptar o rechazar <InlineMath math="u_k+p_k" />; ajustar <InlineMath math="\Delta" /></>,
+    <>Subproblema de este μ resuelto: <InlineMath math="\mu\leftarrow\mu/5" /></>,
     <>Repetir 2–5 hasta <InlineMath math="\chi(u_k)<10^{-4}" /></>,
 ];
 const ACTIVAS = [[0, 1, 2], [3], [2, 4], [4], [5]];
 function Algoritmo({ fase, pub }) {
     return (
-        <ol style={{ margin: '0 0 10px', padding: '8px 12px 8px 34px', border: '1px solid var(--a3-filete, #C9D3DB)', borderRadius: 6,
-                     fontSize: pub ? 18 : 16, lineHeight: 1.35, color: 'var(--sl-muted)' }}>
+        <ol style={{ margin: '0 0 10px', padding: '6px 10px 6px 32px', border: '1px solid var(--a3-filete, #C9D3DB)', borderRadius: 6,
+                     fontSize: pub ? 18 : 16, lineHeight: 1.3, color: 'var(--sl-muted)', whiteSpace: 'nowrap' }}>
             {ALGORITMO.map((t, k) => {
                 const act = ACTIVAS[fase].includes(k);
                 return (
-                    <li key={k} style={{ padding: '2px 6px', margin: '1px 0', borderRadius: 4, color: act ? 'var(--sl-text)' : 'var(--sl-muted)',
+                    <li key={k} style={{ padding: '1px 6px', margin: 0, borderRadius: 4, color: act ? 'var(--sl-text)' : 'var(--sl-muted)',
                                          background: act ? 'color-mix(in srgb, var(--sl-accent) 13%, transparent)' : 'transparent', fontWeight: act ? 500 : 400 }}>
                         {t}
                     </li>
                 );
             })}
         </ol>
+    );
+}
+// Explicación de la fase en dos partes: qué hace el método (el porqué) y qué se ve en la figura
+const ROTULO = { fontFamily: 'var(--a3-sans)', fontWeight: 600, fontSize: '0.8em', color: 'var(--sl-accent)', letterSpacing: '0.02em' };
+function Explicacion({ f, pub }) {
+    return (
+        <div style={{ fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: pub ? 1.38 : 1.32 }}>
+            <p style={{ margin: 0 }}><span style={ROTULO}>QUÉ HACE · </span>{pub ? f.que : f.queD}</p>
+            <p style={{ margin: '8px 0 0' }}><span style={ROTULO}>EN LA FIGURA · </span>{pub ? f.fig : f.figD}</p>
+        </div>
     );
 }
 const FIGS = [3, 4, 5, 7, 8];          // 29-nov: la fase 6 de la figura («junto al borde») queda en las notas de «μ → 0»
@@ -429,8 +484,8 @@ function Registro({ fase, l }) {
     if (tb.soloPasos) filas = filas.filter(r => r.tipo === 'paso');
     const celda = { padding: '1px 14px 1px 0', textAlign: 'right' };
     return (
-        <table style={{ marginTop: 10, borderCollapse: 'collapse', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)',
-                        fontVariantNumeric: 'tabular-nums', color: 'var(--sl-muted)' }}>
+        <table style={{ marginTop: 6, borderCollapse: 'collapse', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)',
+                        fontVariantNumeric: 'tabular-nums', color: 'var(--sl-muted)', lineHeight: 1.2 }}>
             <thead>
                 <tr style={{ borderBottom: '1px solid var(--a3-filete)' }}>
                     {tb.cab.map((h, k) => <th key={k} style={{ ...celda, fontWeight: 400 }}>{h}</th>)}
@@ -462,17 +517,17 @@ const REGLAS = [
     { f: [6, 7], t: <>Sin salir: fuera de <InlineMath math="\mathcal U_{ad}" /> la barrera es +∞ (rechazo); cada holgura conserva ≥ 0.5 %</> },
 ];
 function Reglas({ fase }) {
+    const activas = REGLAS.filter(r => r.f.includes(fase));
+    if (!activas.length) return null;
     return (
-        <div style={{ marginTop: 8, borderTop: '1px solid var(--a3-filete)', paddingTop: 4 }}>
-            <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)' }}>Reglas del paso</p>
-            {REGLAS.map((r, i) => {
-                const activa = r.f.includes(fase);
-                return (
-                    <p key={i} style={{ margin: '1px 0', padding: '1px 0 1px 8px', borderLeft: `3px solid ${activa ? 'var(--sl-accent)' : 'transparent'}`,
-                                        fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', lineHeight: 1.3,
-                                        color: activa ? 'var(--sl-text)' : 'var(--sl-muted)', opacity: activa ? 1 : 0.7 }}>{r.t}</p>
-                );
-            })}
+        <div style={{ marginTop: 10, borderTop: '1px solid var(--a3-filete)', paddingTop: 4 }}>
+            <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)' }}>
+                {activas.length > 1 ? 'Reglas de SciPy en esta fase' : 'Regla de SciPy en esta fase'}
+            </p>
+            {activas.map((r, i) => (
+                <p key={i} style={{ margin: '1px 0', padding: '1px 0 1px 8px', borderLeft: '3px solid var(--sl-accent)',
+                                    fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', lineHeight: 1.3, color: 'var(--sl-text)' }}>{r.t}</p>
+            ))}
         </div>
     );
 }
@@ -495,15 +550,15 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                 <Eq math={EQS[fase]} id={fase === FASES.length - 1 ? 'criticidad' : undefined} compacta />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)', gap: 28, alignItems: 'start' }}>
-                <div onClick={() => saltar(fase + 1 < FASES.length ? fase + 1 : 0)} title="clic: siguiente fase" style={{ cursor: 'pointer' }}>
-                    <Figura fase={fig} P={avance} l={lf} />
+                <div>
+                    <div onClick={() => saltar(fase + 1 < FASES.length ? fase + 1 : 0)} title="clic: siguiente fase" style={{ cursor: 'pointer', maxWidth: pub ? undefined : 540 }}>
+                        <Figura fase={fig} P={avance} l={lf} />
+                    </div>
+                    {!pub && <Registro fase={fig} l={lf} />}
                 </div>
                 <div>
                     <Algoritmo fase={fase} pub={pub} />
-                    <p style={{ margin: 0, fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.42 }}>
-                        {pub ? FASES[fase].p : FASES[fase].d}
-                    </p>
-                    {!pub && <Registro fase={fig} l={lf} />}
+                    <Explicacion f={FASES[fase]} pub={pub} />
                     {!pub && <Reglas fase={fig} />}
                     {fig === 7 && posicion(fig, lf) >= PARO.k - 1 && (
                         <p style={{ ...nota, color: VALIDO }}>χ &lt; 10⁻⁴ en la iteración {PARO.k}: aquí se pararía</p>
@@ -607,6 +662,8 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                     devolvió <code>trust-constr</code> de SciPy {TC2D.scipy} con las mismas opciones que la serie 33 (barrera inicial 0.1,
                     radio 1, iterados admisibles, BFGS); χ se calculó con el mismo proyector certificado de las corridas. No es la corrida
                     del acuífero: allí hay 73 variables y 360 desigualdades (430 tal como las recibe trust-constr; lámina anterior), y no se pueden dibujar.</p>
+                <h4>Fase por fase, con los números del esquema</h4>
+                <ol>{FASES.map(f => <li key={f.n}><b>{f.n}.</b> {f.d}</li>)}</ol>
                 <h4>El algoritmo, paso a paso</h4>
                 <ol>
                     <li><b>Holguras y barrera.</b> Cada desigualdad <InlineMath math="c_i(u)\ge0" /> se escribe <InlineMath math="c_i(u)=s_i" />,{' '}
