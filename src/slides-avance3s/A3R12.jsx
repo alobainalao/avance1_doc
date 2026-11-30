@@ -694,10 +694,10 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                     <InlineMath math="\chi(\hat u)=0" /> si y solo si <InlineMath math="\hat u" /> cumple KKT (conjunto poliédrico), y se
                     calcula con un problema cuadrático pequeño, sin simulaciones (lámina anterior) <Cita k="conn2000trust" />.</p>
                 <h4>Criterio de paro en las corridas</h4>
-                <p><InlineMath math="\chi<10^{-4}" /> con el iterado admisible, o, para no gastar semanas en la cola lenta de la
-                    convergencia, tras al menos 50 iteraciones con <InlineMath math="\chi\le3\cdot10^{-3}" /> (la corrida principal por bloques sigue
-                    ahora hasta 100 iteraciones sin ese criterio). En una validación sin nitrato (óptimo exacto conocido), <InlineMath math="\chi\approx2.8\cdot10^{-3}" /> correspondía a <InlineMath math="\hat J" /> a
-                    0.8 % del exacto y a la profundidad exacta. Lo que se reporte con ese criterio se marca «sin KKT».</p>
+                <p>En la serie 34 la única parada es <InlineMath math="\chi<10^{-4}" /> con el iterado admisible: si una corrida llega al tope de
+                    iteraciones de SciPy, se continúa con una reanudación exacta (R1 necesitó 176 iteraciones). En la serie 33 se usó además una parada
+                    pragmática (al menos 50 iteraciones con <InlineMath math="\chi\le3\cdot10^{-3}" />), que ya no se usa; en una validación sin nitrato
+                    (óptimo exacto conocido), <InlineMath math="\chi\approx2.8\cdot10^{-3}" /> correspondía a <InlineMath math="\hat J" /> a 0.8 % del exacto.</p>
             </Notas>
         </SlideLayout>
     );
