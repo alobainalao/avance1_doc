@@ -107,7 +107,7 @@ function Casos() {
                             <td style={{ ...td, color: 'var(--sl-text)', fontWeight: 600 }}>{cs.t}</td>
                             <td style={{ ...td, color: 'var(--sl-muted)' }}>{cs.cambia}</td>
                             <td style={{ ...td, color: 'var(--sl-muted)' }}>{typeof cs.espera === 'function' ? cs.espera(c) : cs.espera}</td>
-                            <td style={{ ...td, color: 'var(--sl-text)' }}>{hay ? <>{cs.obtiene(c)}{!fin && <> (iteración {c.nit}, χ = {fmtE(c.chi)})</>}</> : 'pendiente'}</td>
+                            <td style={{ ...td, color: 'var(--sl-text)' }}>{hay ? <>{cs.obtiene(c)}{fin ? <> ({c.nit} iteraciones, χ = {fmtE(c.chi)} &lt; 10⁻⁴)</> : <> (iteración {c.nit}, χ = {fmtE(c.chi)})</>}</> : 'pendiente'}</td>
                             <td style={{ ...td, whiteSpace: 'nowrap' }}>
                                 <span style={{ color: col, border: `1.5px solid ${col}`, borderRadius: 4, padding: '0 8px', fontWeight: 600 }}>
                                     {ok === true ? 'coincide' : ok === false ? 'no coincide' : hay ? 'en curso' : 'pendiente'}
