@@ -27,8 +27,8 @@ export default function A3R10({ theme = 'dark' }) {
             <Notas titulo="Cómo leer los adjuntos">
                 <p>
                     <InlineMath math="\psi_C" /> es el multiplicador de la ecuación móvil: su valor en un punto y un instante mide cuánto cambiaría el término de
-                    calidad <InlineMath math="J_m" /> si se añadiera nitrato allí y entonces. Es negativo con la convención del código{' '}
-                    <InlineMath math="L=J-\langle\psi,R\rangle" />; se dibuja <InlineMath math="-\psi_C" />. Nace en el pozo (fuente{' '}
+                    calidad <InlineMath math="J_m" /> si se añadiera nitrato allí y entonces. Es negativo con la convención{' '}
+                    <InlineMath math="L=J+\langle\psi,e\rangle" /> de la lámina 14 (la misma del código); se dibuja <InlineMath math="-\psi_C" />. Nace en el pozo (fuente{' '}
                     <InlineMath math="\partial J_m/\partial C_m" />) y viaja hacia atrás en el tiempo y aguas arriba: por eso el reloj de esta lámina corre
                     de <InlineMath math="T" /> a 0.
                 </p>
@@ -43,8 +43,8 @@ export default function A3R10({ theme = 'dark' }) {
                     Como allí: <InlineMath math="\psi_h" /> con YlOrRd en escala de potencia 0.35 de 0 a su tope; <InlineMath math="-\psi_C" /> y cada{' '}
                     <InlineMath math="-\psi_{{\rm im},r}" /> con magma invertida en escala logarítmica de 4 décadas bajo su propio tope (lo menor, ceros y
                     negativos incluidos, va al color claro). El tope de cada video del avance 3 es el percentil 99.9 de sus valores en todos los pasos y
-                    casos (los dos códigos y los modelos con ese campo); cada panel lo indica. Valores en la convención del código (el documento usa{' '}
-                    <InlineMath math="\psi=-\psi_{\rm código}/\Delta t" />).
+                    casos (los dos códigos y los modelos con ese campo); cada panel lo indica. Valores tal como los guardó el código: mismo signo que el <InlineMath math="\psi" /> de la lámina 14; la escala
+                    lleva el factor de la cuadratura en el tiempo y, en las inmóviles, la forma en que se escribe su fila.
                 </p>
                 <h4>Qué muestran los datos</h4>
                 <ul>

@@ -3,7 +3,7 @@
 
 import avance2Slides from '../slideConfig';
 import avance3Slides, { avance3Secciones, avance3Publica } from './slideConfig.avance3';
-import { avance3sVisibles, avance3sSecciones, avance3sPublica } from './slideConfig.avance3s';
+import { avance3sVisibles, avance3sSecciones, avance3sSeccionesPublica, avance3sPublica } from './slideConfig.avance3s';
 import { numerarEcuaciones } from '../layouts-v2/EcNum.js';
 
 const avance2Sections = [
@@ -73,7 +73,7 @@ const registry = [
         deckClass: 'deck-a3 deck-a3-publica deck-a3s',
         canvasW: 1408,
         ecuaciones: numerarEcuaciones(avance3sPublica),
-        sections: avance3sSecciones,
+        sections: avance3sSeccionesPublica,
         available: true,
     },
     {

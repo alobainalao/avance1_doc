@@ -2,121 +2,185 @@ import React from 'react';
 import { InlineMath } from 'react-katex';
 import SlideLayout from '../layouts-v2/SlideLayout.jsx';
 import { Notas } from '../slides-avance3/version.jsx';
-import { SERIE33 } from './serie33.js';
 import { BLOQUE } from './optimoBloque.js';
+import { VALIDACION } from './validacionBloque.js';
 
-// Tres modelos y dos pruebas de consistencia (pedido del usuario del 29-nov-2026): ADR, MRMT semi y MRMT bloque de la serie 33
-// (carga en P1; serie33.js de codigo/scripts/exportar_simplificada_js.py), cada uno con la corrida principal desde z_p⁰ = −600 m,
-// la reanudación desde su iteración 25 (sin el estado del optimizador: se reinicia desde ese punto) y el arranque desde −200 m.
-// Se pararon a mano o por la parada práctica de entonces, sin χ < 10⁻⁴: son preliminares y así se rotulan. El cuarto panel es la
-// serie 34 del modelo por bloques (carga en P2, BLOQUE.historia y BLOQUE.consistencia): R1 convergida, R2 reanudación exacta
-// desde la 25 y R3 desde −200 m. Por panel, z_p frente a la iteración acumulada.
+// MRMT por bloques: consistencia y casos de referencia (versión simplificada). Revisión del 30-nov-2026 (pedido del usuario: «no
+// puedes meter los modelos descartados, es solo MRMT»): sale la serie 33 (ADR, semi y bloque con la carga en P1; respaldo en el
+// scratchpad A3R17_antes_30nov.jsx y en git). Tres pruebas del modelo de la presentación (serie 34, carga en P2):
+// (1) el mismo mínimo desde z_p⁰ = −600 m (R1) y desde −200 m (R3); (2) la congruencia entre la trayectoria original y la porción
+// reanudada desde su iteración 25 (R2, estado completo de trust-constr restaurado); (3) casos de referencia con solución conocida
+// sin resolver EDP —sin demanda, sin contaminación, sin costos de extracción ni de mantenimiento— (config/…_prom_h2_<caso>.json,
+// validacionBloque.js de codigo/scripts/exportar_simplificada.py validacion). Lo que no ha terminado se rotula «en curso».
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)';
-const ESTILO = {
-    principal: { c: AGUA, t: undefined, n: 'principal (−600 m)' },
-    reinicio25: { c: PLUMA, t: '7 4', n: 'reanudación desde la iteración 25' },
-    zp200: { c: VALIDO, t: '2 4', n: 'arranque desde −200 m' },
-};
 const CONS = BLOQUE.consistencia || {};
-const PANELES = [
-    { t: 'ADR', sub: 'serie 33, carga en P1 · preliminar', d: SERIE33.adr },
-    { t: 'MRMT semi', sub: 'serie 33, carga en P1 · preliminar', d: SERIE33.mrmt_semi },
-    { t: 'MRMT bloque', sub: 'serie 33, carga en P1 · preliminar', d: SERIE33.mrmt_block },
-    { t: 'MRMT bloque', sub: 'serie 34, carga en P2 · convergida (χ < 10⁻⁴)', s34: true,
-      d: { principal: { historia: BLOQUE.historia }, reinicio25: CONS.reanudacion ? { historia: CONS.reanudacion.historia } : null,
-           zp200: CONS.zp200 ? { historia: CONS.zp200.historia } : null } },
-];
+const R1 = BLOQUE.historia, R2 = CONS.reanudacion ? CONS.reanudacion.historia : [], R3 = CONS.zp200 ? CONS.zp200.historia : [];
 const ult = h => h[h.length - 1];
-const fz = z => z.toFixed(1).replace('-', '−');
+const fz = (z, d = 1) => z.toFixed(d).replace('-', '−');
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const fmtE = v => { const e = Math.floor(Math.log10(Math.abs(v))); return `${(v / 10 ** e).toFixed(1)}·10${e < 0 ? '⁻' : ''}${String(Math.abs(e)).split('').map(c => SUP[c]).join('')}`; };
+const difMax = CONS.reanudacion && CONS.reanudacion.dif ? Math.max(...CONS.reanudacion.dif.map(r => r[1])) : null;
 
-function Panel({ p }) {
-    const W = 600, H = 232, L = 64, R = 14, T = 12, B = 40;
-    const corr = Object.entries(p.d).filter(([, v]) => v && v.historia && v.historia.length);
-    const xmax = Math.max(...corr.map(([, v]) => ult(v.historia)[0]));
-    const sx = i => L + (W - L - R) * (i - 1) / Math.max(1, xmax - 1);
-    const z0 = -620, z1 = -180, sy = z => T + (H - T - B) * (z1 - z) / (z1 - z0);
+// z_p frente a la iteración, con varias corridas
+function Trayectorias({ series, z0 = -680, z1 = -340 }) {
+    const W = 600, H = 210, L = 64, R = 14, T = 10, B = 38;
+    const xmax = Math.max(...series.map(s => ult(s.h)[0]));
+    const sx = i => L + (W - L - R) * (i - 1) / (xmax - 1);
+    const sy = z => T + (H - T - B) * (z1 - z) / (z1 - z0);
     const eje = { fontFamily: 'var(--a3-sans)', fontSize: 15, fill: 'var(--sl-muted)' };
-    const paso = xmax > 120 ? 50 : 25;
+    const marcasZ = []; for (let z = Math.ceil(z0 / 100) * 100; z <= z1; z += 100) marcasZ.push(z);
     return (
-        <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-text)', fontWeight: 600 }}>
-                {p.t} <span style={{ fontWeight: 400, color: p.s34 ? VALIDO : 'var(--sl-muted)', fontSize: '0.85em' }}>· {p.sub}</span>
-            </p>
-            <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block' }}>
-                {[-600, -500, -400, -300, -200].map(z => (
-                    <g key={z}>
-                        <line x1={L} x2={W - R} y1={sy(z)} y2={sy(z)} stroke="var(--a3-filete)" strokeWidth="0.7" />
-                        <text x={L - 8} y={sy(z) + 5} textAnchor="end" style={eje}>{fz(z).replace('.0', '')}</text>
-                    </g>
-                ))}
-                {Array.from({ length: Math.floor(xmax / paso) + 1 }, (_, k) => k * paso).filter(i => i >= 1 || i === 0).map(i => (
-                    <text key={i} x={sx(Math.max(1, i))} y={H - B + 20} textAnchor="middle" style={eje}>{Math.max(1, i)}</text>
-                ))}
-                <text x={W - R} y={H - 4} textAnchor="end" style={eje}>iteración</text>
-                <text x={L + 4} y={T + 12} style={eje}>z_p [m]</text>
-                <line x1={L} x2={L} y1={T} y2={H - B} stroke="var(--sl-text)" />
-                <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="var(--sl-text)" />
-                {corr.map(([k, v]) => (
-                    <polyline key={k} points={v.historia.map(r => `${sx(r[0]).toFixed(1)},${sy(Math.max(z0, Math.min(z1, r[3]))).toFixed(1)}`).join(' ')}
-                              fill="none" stroke={ESTILO[k].c} strokeWidth={k === 'principal' ? 2.6 : 2.2} strokeDasharray={ESTILO[k].t} />
-                ))}
-            </svg>
-            <p style={{ margin: '-2px 0 0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)', lineHeight: 1.3 }}>
-                {corr.map(([k, v], i) => {
-                    const u = ult(v.historia);
-                    return <span key={k}>{i ? ' · ' : ''}<span style={{ color: ESTILO[k].c, fontWeight: 600 }}>{fz(u[3])} m</span> (Ĵ {u[1].toFixed(4)}, χ {u[2].toExponential(0)})</span>;
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block' }}>
+            {marcasZ.map(z => (
+                <g key={z}>
+                    <line x1={L} x2={W - R} y1={sy(z)} y2={sy(z)} stroke="var(--a3-filete)" strokeWidth="0.7" />
+                    <text x={L - 8} y={sy(z) + 5} textAnchor="end" style={eje}>{fz(z, 0)}</text>
+                </g>
+            ))}
+            {[1, 25, 50, 100, 150].filter(i => i <= xmax).map(i => (
+                <text key={i} x={sx(i)} y={H - B + 20} textAnchor="middle" style={eje}>{i}</text>
+            ))}
+            <text x={W - R} y={H - 2} textAnchor="end" style={eje}>iteración</text>
+            <text x={L + 6} y={T + 14} style={eje}>z_p [m]</text>
+            <line x1={L} x2={L} y1={T} y2={H - B} stroke="var(--sl-text)" />
+            <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="var(--sl-text)" />
+            {series.map(s => (
+                <polyline key={s.n} points={s.h.map(r => `${sx(r[0]).toFixed(1)},${sy(Math.max(z0, Math.min(z1, r[3]))).toFixed(1)}`).join(' ')}
+                          fill="none" stroke={s.c} strokeWidth={s.w || 2.4} strokeDasharray={s.t} />
+            ))}
+            {series.map((s, k) => (
+                <g key={`l${s.n}`} transform={`translate(${W - R - 250}, ${T + 22 + 22 * k})`}>
+                    <line x1="0" x2="34" y1="-5" y2="-5" stroke={s.c} strokeWidth="2.6" strokeDasharray={s.t} />
+                    <text x="42" y="0" style={{ ...eje, fill: 'var(--sl-text)' }}>{s.n}</text>
+                </g>
+            ))}
+        </svg>
+    );
+}
+
+const Titulo = ({ n, children, sub }) => (
+    <p style={{ margin: '0 0 2px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-text)', fontWeight: 600 }}>
+        <span style={{ color: AGUA, marginRight: 8 }}>{n}</span>{children}
+        {sub && <span style={{ fontWeight: 400, color: 'var(--sl-muted)', fontSize: '0.85em' }}> · {sub}</span>}
+    </p>
+);
+const nota = { margin: '0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)', lineHeight: 1.3 };
+
+// Casos de referencia: qué cambia, qué se espera (sin EDP) y qué da el optimizador
+const CASOS = [
+    { k: 'sin_demanda', t: 'Sin demanda', cambia: <InlineMath math="d_n=0" />,
+      espera: <>no bombear: <InlineMath math="Q_n=0" /> en los 72 pasos; tanque quieto en <InlineMath math="S_0" /> = 500 m³</>,
+      obtiene: c => <>máx <InlineMath math="Q_n" /> = {fmtE(Math.max(...c.Q, 1e-30))} m²/s; <InlineMath math="S" /> de {Math.min(...c.S).toFixed(0)} a{' '}
+          {Math.max(...c.S).toFixed(0)} m³; <InlineMath math="z_p" /> = {fz(c.zp)} m</>,
+      ok: c => Math.max(...c.Q) < 1e-3 },
+    { k: 'sin_nitrato', t: 'Sin contaminación', cambia: <>fuente apagada, <InlineMath math="C_0=0" /></>,
+      espera: c => <><InlineMath math="z_p" /> en la cota superior (−200 m) y los <InlineMath math="Q_n" /> de un problema cuadrático;{' '}
+          <InlineMath math="\hat J" /> = {c && c.esperado ? c.esperado.J.toFixed(5) : '—'}</>,
+      obtiene: c => <><InlineMath math="z_p" /> = {fz(c.zp)} m; <InlineMath math="\hat J" /> = {c.J.toFixed(5)}
+          {c.dif_Q !== undefined && <>; máx <InlineMath math="|Q_n-Q_n^{\rm esp}|" /> = {fmtE(Math.max(c.dif_Q, 1e-30))}</>}</>,
+      ok: c => c.esperado && Math.abs(c.zp - c.esperado.zp) < 0.5 && Math.abs(c.J - c.esperado.J) / c.esperado.J < 1e-3 },
+    { k: 'sin_costos', t: 'Sin costos de extracción ni mantenimiento', cambia: <><InlineMath math="\hat J=J_m" /> (pesos de <InlineMath math="J_{\rm inst}" /> y{' '}
+          <InlineMath math="J_{\rm op}" /> = 0)</>,
+      espera: <>el pozo baja hasta salir de la pluma: <InlineMath math="z_p" /> muy hondo y <InlineMath math="\hat J\approx0" /> (en R1,{' '}
+          <InlineMath math="J_m" /> = 0.107)</>,
+      obtiene: c => <><InlineMath math="z_p" /> = {fz(c.zp)} m; <InlineMath math="\hat J" /> = {fmtE(Math.max(c.J, 1e-30))}</>,
+      ok: c => c.J < 1e-3 },
+];
+
+function Casos() {
+    const th = { textAlign: 'left', padding: '3px 10px', fontWeight: 600, fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)' };
+    const td = { padding: '4px 10px', verticalAlign: 'top', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', lineHeight: 1.3 };
+    return (
+        <table style={{ width: '100%', borderCollapse: 'collapse', borderTop: '1.5px solid var(--sl-text)', borderBottom: '1.5px solid var(--sl-text)' }}>
+            <thead><tr style={{ borderBottom: '1px solid var(--a3-filete)' }}>
+                <th style={th}>caso</th><th style={th}>qué cambia</th><th style={th}>se espera (sin resolver EDP)</th><th style={th}>se obtiene</th><th style={th}></th>
+            </tr></thead>
+            <tbody>
+                {CASOS.map(cs => {
+                    const c = VALIDACION[cs.k] || { estado: 'sin datos' };
+                    const hay = c.estado === 'final' || c.estado === 'en curso';
+                    const fin = c.estado === 'final';
+                    const ok = fin ? cs.ok(c) : null;
+                    const col = ok === true ? VALIDO : ok === false ? PLUMA : 'var(--sl-muted)';
+                    return (
+                        <tr key={cs.k} style={{ borderTop: '1px solid var(--a3-filete)' }}>
+                            <td style={{ ...td, color: 'var(--sl-text)', fontWeight: 600 }}>{cs.t}</td>
+                            <td style={{ ...td, color: 'var(--sl-muted)' }}>{cs.cambia}</td>
+                            <td style={{ ...td, color: 'var(--sl-muted)' }}>{typeof cs.espera === 'function' ? cs.espera(c) : cs.espera}</td>
+                            <td style={{ ...td, color: 'var(--sl-text)' }}>{hay ? <>{cs.obtiene(c)}{!fin && <> (iteración {c.nit}, χ = {fmtE(c.chi)})</>}</> : 'pendiente'}</td>
+                            <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                                <span style={{ color: col, border: `1.5px solid ${col}`, borderRadius: 4, padding: '0 8px', fontWeight: 600 }}>
+                                    {ok === true ? 'coincide' : ok === false ? 'no coincide' : hay ? 'en curso' : 'pendiente'}
+                                </span>
+                            </td>
+                        </tr>
+                    );
                 })}
-            </p>
-        </div>
+            </tbody>
+        </table>
     );
 }
 
 export default function A3R17({ theme = 'dark' }) {
-    const dz = m => { const v = Object.values(SERIE33[m]).map(c => ult(c.historia)[3]); return Math.max(...v) - Math.min(...v); };
-    const r1 = ult(BLOQUE.historia), r3 = CONS.zp200 ? CONS.zp200 : null;
+    const r1 = ult(R1), r3 = R3.length ? ult(R3) : null;
     return (
-        <SlideLayout title="Tres modelos: ¿llegan al mismo óptimo?" theme={theme} justify="flex-start">
-            <div style={{ display: 'flex', gap: 22, alignItems: 'center', margin: '0 0 6px', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)' }}>
-                {Object.entries(ESTILO).map(([k, e]) => (
-                    <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <svg width="40" height="10"><line x1="0" x2="40" y1="5" y2="5" stroke={e.c} strokeWidth="2.6" strokeDasharray={e.t} /></svg>{e.n}
-                    </span>
-                ))}
+        <SlideLayout title="MRMT por bloques: mismo óptimo, misma trayectoria y casos de referencia" theme={theme} justify="flex-start">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 34px' }}>
+                <div style={{ minWidth: 0 }}>
+                    <Titulo n="1" sub="mismo mínimo">Arranque desde −600 m y desde −200 m</Titulo>
+                    <Trayectorias series={[{ n: 'R1: desde −600 m', h: R1, c: AGUA }, { n: 'R3: desde −200 m', h: R3, c: VALIDO, t: '7 4' }]} z0={-680} z1={-180} />
+                    <p style={nota}>
+                        {r3 ? <>R1: <InlineMath math="z_p" /> = {fz(r1[3])} m, <InlineMath math="\hat J" /> = {r1[1].toFixed(6)} (iteración {r1[0]}); R3:{' '}
+                            {fz(r3[3])} m, {r3[1].toFixed(6)} (iteración {r3[0]}). Diferencia: {Math.abs(r1[3] - r3[3]).toFixed(2)} m en{' '}
+                            <InlineMath math="z_p" /> y {fmtE(Math.abs(r1[1] - r3[1]) / r1[1])} relativo en <InlineMath math="\hat J" />; las dos con χ &lt; 10⁻⁴.</> : 'pendiente'}
+                    </p>
+                </div>
+                <div style={{ minWidth: 0 }}>
+                    <Titulo n="2" sub="consistencia">La trayectoria original y una porción de ella</Titulo>
+                    <Trayectorias series={[{ n: 'R1: corrida original', h: R1, c: AGUA, w: 5 }, { n: 'R2: reanudada en la 25', h: R2, c: PLUMA, t: '6 5' }]} z0={-680} z1={-180} />
+                    <p style={nota}>
+                        R2 reanuda desde la iteración 25 de R1 con el estado completo del optimizador (matriz BFGS, μ, radio, penalización):{' '}
+                        {difMax !== null ? <>diferencia máxima en los controles = {difMax === 0 ? '0' : fmtE(difMax)} en los {CONS.reanudacion.dif.length} iterados
+                            comunes (25 a {ult(CONS.reanudacion.dif)[0]}): la misma corrida, bit a bit.</> : 'pendiente.'}
+                    </p>
+                </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 34px' }}>
-                {PANELES.map((p, i) => <Panel key={i} p={p} />)}
+            <div style={{ marginTop: 10 }}>
+                <Titulo n="3" sub="solución conocida sin EDP">Casos de referencia con este modelo</Titulo>
+                <Casos />
             </div>
-            <p style={{ margin: '8px 0 0', padding: '6px 14px', borderLeft: '5px solid var(--a3-valido)', fontSize: 'var(--a3-fs-cuerpo)', color: 'var(--sl-text)', lineHeight: 1.35 }}>
-                Serie 33: en ADR las tres corridas terminan a {dz('adr').toFixed(1)} m; en MRMT semi y bloque, a {dz('mrmt_semi').toFixed(0)} y{' '}
-                {dz('mrmt_block').toFixed(0)} m. Con la carga en P2 y la reanudación exacta (serie 34): R2 repite R1 y R3 termina a{' '}
-                {r3 ? Math.abs(r1[3] - r3.zp).toFixed(1) : '—'} m.
-            </p>
-            <Notas titulo="Qué se probó en cada serie y por qué difieren">
+            <Notas titulo="Qué prueba cada una y cómo se hizo">
                 <p>
-                    Las tres corridas de cada modelo responden a dos preguntas. <b>Consistencia</b>: si se reanuda desde la iteración 25 de la
-                    principal, ¿se repite el resto de la trayectoria? <b>Unicidad práctica</b>: si se arranca desde otra profundidad (−200 m en
-                    lugar de −600 m, mismos caudales), ¿se llega al mismo óptimo?
+                    Todo es el modelo de la presentación: MRMT por bloques con elementos finitos, carga en P2, la configuración{' '}
+                    <code>nitrato_vscale_malla_eje_g1_prom_h2</code> de la serie 34, trust-constr con parada solo por{' '}
+                    <InlineMath math="\chi<10^{-4}" />. ADR y MRMT semi ya no forman parte de la presentación.
                 </p>
                 <p>
-                    Serie 33 (carga en P1, configuración nitrato_vscale_malla_eje_g1_prom): las corridas se pararon a mano, o por la parada práctica
-                    de entonces (χ ≤ 3·10⁻³ tras muchas iteraciones), sin llegar a χ &lt; 10⁻⁴; sus valores son preliminares. La reanudación de esa serie
-                    no restauraba el estado del optimizador (matriz BFGS, μ, radio, penalización): reiniciaba trust-constr desde el punto de la
-                    iteración 25, así que no tenía por qué repetir la trayectoria. Además, con la carga en P1 la velocidad es constante por triángulo
-                    y <InlineMath math="\hat J(z_p)" /> ondula con período de ~1.2 m (la malla del eje es de 1 m): cada corrida podía quedarse en un
-                    mínimo de malla distinto. En ADR las tres terminan juntas; en los dos modelos MRMT, con hasta unos 10 m de diferencia.
+                    <b>1. Mismo mínimo.</b> R1 arranca con el pozo en −600 m y R3 en −200 m, con los mismos caudales iniciales: lo encierran por debajo y por
+                    arriba. Llegan al mismo óptimo dentro de la tolerancia: la diferencia en <InlineMath math="z_p" /> ({r3 ? Math.abs(r1[3] - r3[3]).toFixed(2) : '—'} m)
+                    es del orden de la malla del eje (1 m) y la de <InlineMath math="\hat J" /> es de 10⁻⁵ relativo, porque <InlineMath math="\hat J" /> es muy
+                    plano en <InlineMath math="z_p" /> cerca del óptimo (<InlineMath math="\hat J''\approx3\cdot10^{-6}" />/m²: un metro cambia{' '}
+                    <InlineMath math="\hat J" /> en ~10⁻⁶). El criterio de diseño era ≤ 1 m; se excede en 0.09 m.
                 </p>
                 <p>
-                    Serie 34 (carga en P2, solo el modelo por bloques): la ondulación de <InlineMath math="\hat J(z_p)" /> baja 11 veces, la
-                    reanudación restaura el estado completo del optimizador y se para solo por <InlineMath math="\chi<10^{-4}" />. R2 coincide con R1
-                    bit a bit (diferencia 0 en todos los iterados comunes) y R3, desde −200 m, termina a{' '}
-                    {r3 ? Math.abs(r1[3] - r3.zp).toFixed(2) : '—'} m de R1 con <InlineMath math="\hat J" /> a{' '}
-                    {r3 ? (100 * Math.abs(r1[1] - r3.J) / r3.J).toFixed(4) : '—'} %. Los valores de <InlineMath math="\hat J" /> de una serie y otra no se
-                    comparan entre sí: la discretización de la carga es distinta.
+                    <b>2. Congruencia.</b> R2 es la porción de R1 desde su iteración 25: se restauran el punto, la matriz BFGS, μ, la tolerancia del
+                    subproblema, el radio de confianza y la penalización (<code>funtions/reanudar_trust_constr.py</code>). Si el código y la simulación son
+                    deterministas, R2 debe repetir R1 exactamente: lo hace, con diferencia 0 en todos los controles de todos los iterados comunes. Prueba que
+                    la cadena simulación → adjunto → optimizador no tiene azar ni estado oculto, y que las continuaciones de R1 (que pasó de su tope de 100
+                    iteraciones hasta cumplir χ &lt; 10⁻⁴) son la misma corrida.
                 </p>
                 <p>
-                    Datos: serie 33, <code>data/output/optimizacion_nitrato_vscale_malla_eje_g1_prom/&lt;modelo&gt;[_reinicio25|_zp200][_sigue]_progreso.jsonl</code>{' '}
-                    (cada corrida unida a sus continuaciones; en el modelo por bloques, la principal sigue en <code>_sigue2</code>); serie 34,{' '}
-                    <code>optimizacion_nitrato_vscale_malla_eje_g1_prom_h2/mrmt_block_r1|r2|r3</code> con sus continuaciones.
+                    <b>3. Casos de referencia.</b> Se apaga una parte del problema para que la solución se conozca sin resolver EDP, y se corre el mismo
+                    optimizador con el modelo completo (cada iteración: una simulación directa y una adjunta). Sin demanda, bombear solo cuesta y el tanque
+                    no necesita agua: <InlineMath math="Q=0" />. Sin contaminación, <InlineMath math="J_m\equiv0" /> y los otros dos términos crecen con la
+                    profundidad: el pozo sube a la cota de −200 m y los caudales son los del problema cuadrático{' '}
+                    <InlineMath math="\min\sum Q_n^2" /> con el tanque y el ciclo (<code>experimentos/validacion_esperada.py</code>). Sin costos de
+                    extracción ni de mantenimiento (<code>koppa = 0</code>, <code>peso_op = 0</code>, un peso nuevo y opcional de <InlineMath math="J_{\rm op}" /> que vale 1
+                    por omisión), solo cuenta la calidad: el pozo debe alejarse de la pluma, que va por la capa superior.
+                    Configuraciones aparte (<code>config/nitrato_vscale_malla_eje_g1_prom_h2_sin_demanda|sin_nitrato|sin_costos.json</code>); la estándar no se toca.
+                    Las tres arrancan de los caudales iniciales con <InlineMath math="z_p^0=-700" /> m, el de la configuración (R1 arrancó en −600 m): la
+                    solución esperada no depende del arranque. Lanzadas el 30-nov a las 5:55, en paralelo; cada iteración es una simulación directa y una
+                    adjunta del modelo completo.
                 </p>
             </Notas>
         </SlideLayout>

@@ -534,6 +534,12 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                 ))}
             </div>
             <Notas titulo="Del punto inicial al óptimo: cómo leer la lámina">
+                <p>
+                    <b>Para estudiarlo pieza por pieza</b> (30-nov): las láminas «Estudio · trust-constr» al final de la versión de estudio desarrollan
+                    (1) el problema que resuelve de verdad (430 desigualdades, holguras, barrera, KKT perturbadas), (2) un paso con μ fijo (multiplicadores,
+                    modelo, CG proyectado, cociente, radio, BFGS), (3) el bucle de μ, la parada por χ y qué cuenta como iteración, (4) lo que hizo R1
+                    en sus 176 iteraciones y (5) el pseudocódigo completo con las constantes de SciPy 1.17.1, todo verificado contra el código.
+                </p>
                 <h4>Guía para aprender el método (de lo simple a trust-constr)</h4>
                 <ol>
                     <li><b>Sin restricciones, con búsqueda en línea.</b> Descenso por gradiente y Newton en 2D: dirección, longitud del paso,
@@ -570,7 +576,8 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                         <InlineMath math="B_k" /> (BFGS). El gradiente no se usa como dirección del paso, sino como dato del modelo cuadrático.</li>
                     <li><b>Dirección de búsqueda.</b> El paso <InlineMath math="p_k" /> minimiza el modelo <InlineMath math="m_k(p)=\hat J_k+\nabla\hat J_k^{\!\top}p+\tfrac12p^{\!\top}B_kp" />{' '}
                         de la función con barrera, con las restricciones linealizadas (Byrd–Omojokun: un paso normal que reduce la violación y uno tangencial que
-                        baja el modelo, por gradiente conjugado proyectado). Su dirección es la del mínimo del modelo, no la de −∇Ĵ.</li>
+                        baja el modelo, por gradiente conjugado proyectado; con <code>keep_feasible</code>, como aquí, el punto ya cumple las restricciones
+                        linealizadas, el paso normal es cero y todo el paso es el tangencial). Su dirección es la del mínimo del modelo, no la de −∇Ĵ.</li>
                     <li><b>Longitud.</b> La fija la región de confianza <InlineMath math="\|p\|_s\le\Delta_k" />: si el mínimo del modelo cae dentro, ese
                         es el paso; si no, el paso llega al borde de la región. La norma escala cada holgura por su valor (cambio relativo), así que
                         junto a un borde la región se achata; además ninguna holgura puede perder más del 99.5 % en un paso (fracción a la frontera).</li>
@@ -581,12 +588,14 @@ export default function A3R12({ theme = 'dark', entrada = 1 }) {
                         tiene un mínimo interior (◇, camino central) a distancia ≈ <InlineMath math="\mu/\lambda_i" /> de los bordes activos. Al
                         resolver aproximadamente el subproblema, <InlineMath math="\mu\leftarrow\mu/5" /> y la tolerancia baja con él.</li>
                     <li><b>Aceptar o rechazar.</b> <InlineMath math="\rho_k" /> = reducción real / reducción predicha de la función de mérito (barrera más
-                        penalización de la violación). <InlineMath math="\rho_k\ge0.9" />: se acepta y Δ ← máx(7‖p‖, Δ); <InlineMath math="0.3\le\rho_k<0.9" />:
+                        penalización de la violación; con <code>keep_feasible</code> la violación es 0, el mérito es la función con barrera y la penalización
+                        se queda en 1). <InlineMath math="\rho_k\ge0.9" />: se acepta y Δ ← máx(7‖p‖, Δ); <InlineMath math="0.3\le\rho_k<0.9" />:
                         se acepta y Δ ← máx(2‖p‖, Δ); <InlineMath math="10^{-8}\le\rho_k<0.3" />: se acepta con Δ igual; <InlineMath math="\rho_k<10^{-8}" />: se
                         rechaza y Δ se multiplica por un factor entre 0.1 y 0.5.</li>
                     <li><b>Actualizar el control.</b> <InlineMath math="u_{k+1}=u_k+p_k" /> si se acepta; si no, <InlineMath math="u_{k+1}=u_k" /> y se repite con
-                        Δ menor. En ambos casos la BFGS se actualiza con el par <InlineMath math="(p,\ \nabla\hat J(u_k+p)-\nabla\hat J(u_k))" /> (también en los
-                        pasos rechazados: por eso la reanudación exacta guarda el último punto evaluado).</li>
+                        Δ menor. En ambos casos la BFGS se actualiza con el par <InlineMath math="(u^+-u_{\rm últ},\ \nabla\hat J(u^+)-\nabla\hat J(u_{\rm últ}))" />, con{' '}
+                        <InlineMath math="u_{\rm últ}" /> el último punto evaluado (también en los pasos rechazados: por eso la reanudación exacta lo guarda);
+                        la excepción es un punto de prueba fuera de <InlineMath math="\mathcal U_{ad}" />, que se rechaza sin simular.</li>
                     <li><b>Convergencia.</b> <InlineMath math="\chi(u_k)=\|u_k-P_{\mathcal U_{ad}}(u_k-\nabla\hat J(u_k))\|_\infty" />, calculado con una
                         proyección certificada (sin simulaciones): es 0 si y solo si <InlineMath math="u_k" /> cumple KKT. Se para con{' '}
                         <InlineMath math="\chi<10^{-4}" /> y el iterado admisible. La serie actual se detiene solo por este criterio.</li>

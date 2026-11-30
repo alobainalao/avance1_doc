@@ -38,10 +38,17 @@ function analisis(f) {
     return { pend, asin: asin.length > 1 ? asin : [], pendAsin, fuera: f.slice(0, k) };
 }
 const AN = analisis(AZAR);
+// Cuánto mueve δ a z_p (30-nov-2026, pedido del usuario: cómo enfocar la diferencia de pendientes): d = s⊙d̃ con s_zp = 100 m y la
+// componente z_p de d̃ (semilla 42, exportar_simplificada.py verificar) −0.1356, así que |Δz_p| = 13.56·δ m. La malla del eje del
+// pozo es de 1 m (malla_conos_eje): con δ ≥ 0.1, z_p cruza más de una celda y el cociente promedia la ondulación de malla de Ĵ(z_p);
+// con δ ≤ 10⁻³ se mueve ≤ 1.4 cm y Ĵ es suave en ese tramo. Entre ambos, D_δ − A cambia de signo (de − a + entre 10⁻² y 3·10⁻³).
+const DZ_POR_DELTA = 100 * 0.13558;               // |Δz_p| [m] por unidad de δ
+const DELTA_CELDA = 1 / DZ_POR_DELTA;             // δ con el que z_p se mueve 1 m (una celda del eje)
+const fmtDz = d => { const m = d * DZ_POR_DELTA; return m >= 1 ? `${m.toFixed(1)} m` : m >= 0.01 ? `${(100 * m).toFixed(m >= 0.1 ? 0 : 1)} cm` : `${(1000 * m).toFixed(1)} mm`; };
 
 // e(δ) en escala log-log, con la recta de pendiente 2 por el δ menor y la franja del régimen asintótico
 function Grafica() {
-    const W = 600, H = 400, L = 78, R = 16, T = 18, B = 58;
+    const W = 600, H = 410, L = 78, R = 16, T = 18, B = 70;
     if (!AZAR.length) return <p style={{ color: 'var(--a3-pluma)', fontFamily: 'var(--a3-sans)' }}>Pendiente: barrido en δ.</p>;
     const lx0 = Math.floor(Math.log10(Math.min(...AZAR.map(r => r.delta)))), lx1 = Math.ceil(Math.log10(Math.max(...AZAR.map(r => r.delta))) + 0.01);
     const ly = AZAR.map(r => Math.log10(r.dif));
@@ -70,20 +77,28 @@ function Grafica() {
             ))}
             <line x1={L} x2={L} y1={T} y2={H - B} stroke="var(--sl-text)" />
             <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="var(--sl-text)" />
-            <text x={(L + W - R) / 2} y={H - 10} textAnchor="middle" style={{ ...eje, fill: 'var(--sl-text)' }}>paso δ</text>
+            <text x={(L + W - R) / 2} y={H - 4} textAnchor="middle" style={{ ...eje, fill: 'var(--sl-text)' }}>paso δ (debajo: cuánto se mueve z_p)</text>
             <text x={18} y={(T + H - B) / 2} textAnchor="middle" transform={`rotate(-90 18 ${(T + H - B) / 2})`} style={{ ...eje, fill: 'var(--sl-text)' }}>e(δ)</text>
             <g clipPath="url(#a3r09-area)">
                 {asin.length > 1 && <rect x={L} y={T} width={sx(asin[0].delta * 1.4) - L} height={H - T - B} fill="var(--a3-valido)" fillOpacity="0.08" />}
+                <rect x={sx(DELTA_CELDA)} y={T} width={W - R - sx(DELTA_CELDA)} height={H - T - B} fill="var(--a3-pluma)" fillOpacity="0.07" />
+                <line x1={sx(DELTA_CELDA)} x2={sx(DELTA_CELDA)} y1={T} y2={H - B} stroke="var(--a3-pluma)" strokeWidth="1.4" strokeDasharray="4 4" />
                 <line x1={sx(r0.delta)} y1={sy(r0.dif)} x2={sx(dRef1)} y2={sy(ref(dRef1))} stroke="var(--a3-agua)" strokeWidth="2" strokeDasharray="7 5" />
                 <polyline points={AZAR.map(r => `${sx(r.delta)},${sy(r.dif)}`).join(' ')} fill="none" stroke="var(--a3-valido)" strokeWidth="2" />
-                {AZAR.map((r, i) => <circle key={i} cx={sx(r.delta)} cy={sy(r.dif)} r="6" fill="var(--a3-valido)" stroke="var(--sl-bg)" strokeWidth="1.5" />)}
+                {AZAR.map((r, i) => <circle key={i} cx={sx(r.delta)} cy={sy(r.dif)} r="6" fill={r.fd > r.adjunto ? 'var(--a3-valido)' : 'var(--sl-bg)'}
+                                            stroke="var(--a3-valido)" strokeWidth="2" />)}
             </g>
             <text x={sx(Math.sqrt(r0.delta * dRef1))} y={sy(ref(Math.sqrt(r0.delta * dRef1))) - 12} textAnchor="end" style={{ ...eje, fill: 'var(--a3-agua)' }}>pendiente 2 (δ²)</text>
-            {asin.length > 1 && <text x={L + 8} y={T + 20} style={{ ...eje, fill: 'var(--a3-valido)' }}>régimen δ²</text>}
-            {AZAR.filter(r => r.delta === 0.01 || r.delta === 0.003).map(r => (
-                <circle key={`v${r.delta}`} cx={sx(r.delta)} cy={sy(r.dif)} r="10" fill="none" stroke="var(--a3-pluma)" strokeWidth="1.6" />
+            {asin.length > 1 && <text x={L + 8} y={T + 20} style={{ ...eje, fill: 'var(--a3-valido)' }}>Ĵ suave: δ²</text>}
+            <text x={W - R - 6} y={T + 20} textAnchor="end" style={{ ...eje, fill: 'var(--a3-pluma)' }}>promedia la malla</text>
+            <text x={sx(DELTA_CELDA) - 6} y={H - B - 8} textAnchor="end" style={{ ...eje, fontSize: 13, fill: 'var(--a3-pluma)' }}>|Δz_p| = 1 m</text>
+            {Array.from({ length: lx1 - lx0 }, (_, i) => lx0 + i).map(k => (
+                <text key={`dz${k}`} x={sx(10 ** k)} y={H - B + 38} textAnchor="middle" style={{ ...eje, fontSize: 12 }}>{fmtDz(10 ** k)}</text>
             ))}
-            {AZAR.some(r => r.delta === 0.01) && <text x={sx(0.006)} y={sy(AZAR.find(r => r.delta === 0.01).dif) - 26} textAnchor="middle" style={{ ...eje, fill: 'var(--a3-pluma)' }}>los dos δ del 27-nov</text>}
+            <g transform={`translate(${L + 12}, ${T + 46})`} style={{ ...eje, fontSize: 13 }}>
+                <circle cx="6" cy="-4" r="5" fill="var(--a3-valido)" stroke="var(--a3-valido)" strokeWidth="2" /><text x="16" y="0">D_δ &gt; A</text>
+                <circle cx="96" cy="-4" r="5" fill="var(--sl-bg)" stroke="var(--a3-valido)" strokeWidth="2" /><text x="106" y="0">D_δ &lt; A</text>
+            </g>
         </svg>
     );
 }
@@ -118,9 +133,10 @@ export default function A3R09({ theme = 'dark' }) {
                     <p style={{ margin: '12px 0 0', padding: '4px 0 4px 12px', borderLeft: '4px solid var(--a3-valido)', fontSize: 'var(--a3-fs-etiqueta)', color: 'var(--sl-text)', lineHeight: 1.35 }}>
                 {!AN ? <>Pendiente: el barrido en δ.</>
                     : AN.asin.length
-                        ? <>Para δ ≤ {AN.asin[0].delta}, <InlineMath math="e" /> cae con pendiente {AN.pendAsin.toFixed(1)}: el decaimiento cuadrático, hasta un
-                            desacuerdo relativo de {fmtE(AN.asin[AN.asin.length - 1].err)} con δ = {AN.asin[AN.asin.length - 1].delta}. El adjunto es la derivada
-                            del <InlineMath math="\hat J" /> discreto. Los dos δ del 27-nov caían donde el cociente ya no sigue δ².</>
+                        ? <>Con δ ≤ {AN.asin[0].delta} (<InlineMath math="z_p" /> se mueve ≤ {fmtDz(AN.asin[0].delta)}), <InlineMath math="e" /> cae con pendiente{' '}
+                            {AN.pendAsin.toFixed(1)}, hasta {fmtE(AN.asin[AN.asin.length - 1].err)} relativo: el adjunto es la derivada del{' '}
+                            <InlineMath math="\hat J" /> discreto. Con δ ≥ 0.1, <InlineMath math="z_p" /> cruza más de una celda del eje (1 m) y el cociente
+                            mide la pendiente promedio, no la local; en medio, <InlineMath math="D_\delta-A" /> cambia de signo.</>
                         : <>El barrido no muestra todavía un tramo de pendiente 2.</>}
                 <span className="a3-completa"> Verifica las derivadas, no el error de la malla ni del paso de tiempo.</span>
             </p>
@@ -187,11 +203,64 @@ export default function A3R09({ theme = 'dark' }) {
                         ? AZAR.map(r => `δ = ${r.delta}: e = ${fmtE(r.dif)}`).join('; ')
                         : 'pendiente'}{AN ? `; pendiente entre puntos consecutivos ${AN.pend.map(x => x.toFixed(1)).join(', ')}` : ''}. Las otras dos direcciones
                     del 27-nov: {REAL.filter(r => r.direccion !== 'azar').sort((x, y) => x.direccion.localeCompare(y.direccion) || y.delta - x.delta)
-                        .map(r => `${NOMBRE[r.direccion] || r.direccion} con δ = ${r.delta}: error relativo ${fmtE(r.err)}`).join('; ')}, medidas solo con
-                    δ ≥ 10⁻³. El barrido del 29-nov resolvió el «residuo de ~10⁻⁴» que se veía con δ = 10⁻² y 3·10⁻³: no es un error del adjunto, porque
-                    con δ ≤ 10⁻³ la diferencia sigue bajando como δ². A escalas mayores el <InlineMath math="\hat J" /> discreto no es suave (la diferencia
-                    con δ = 0.3 y con 0.1 es la misma); una hipótesis, sin comprobar, es el recorte <InlineMath math="C\ge0" /> del directo, que el adjunto
-                    no deriva.
+                        .map(r => `${NOMBRE[r.direccion] || r.direccion} con δ = ${r.delta}: error relativo ${fmtE(r.err)}`).join('; ')}, medidas con δ ≥ 10⁻³
+                    (en <InlineMath math="z_p" />, también con 10⁻⁴ y 3·10⁻⁵ el 30-nov). El barrido del 29-nov resolvió el «residuo de ~10⁻⁴» que se veía con δ = 10⁻² y 3·10⁻³: no es un error del adjunto, porque
+                    con δ ≤ 10⁻³ la diferencia sigue bajando como δ². A escalas mayores el cociente mide otra cosa (ver «Los tres tramos de la
+                    gráfica», abajo); el recorte <InlineMath math="C\ge0" /> no es la causa: sin él, <InlineMath math="\hat J" /> es idéntico en 8 cifras
+                    (diagnóstico del 27-nov).
+                </p>
+                <h4>Los tres tramos de la gráfica (por qué la pendiente no es 2 en todo el rango)</h4>
+                <p>
+                    La pendiente depende de cuánto se mueve <InlineMath math="z_p" /> con cada δ: la dirección lleva la componente{' '}
+                    <InlineMath math="s_{z}\tilde d_{z}=100\cdot(-0.136)" /> m, así que <InlineMath math="|\Delta z_p|=13.6\,\delta" /> m, y la malla del eje del
+                    pozo es de 1 m. Los caudales se mueven a lo sumo <InlineMath math="0.063\,\delta" /> m²/s.
+                </p>
+                <table style={{ borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', margin: '4px 0 8px' }}>
+                    <thead><tr>{['δ', '|Δz_p|', 'D_δ − A', 'pendiente hasta el siguiente'].map(h => <th key={h} style={{ textAlign: 'right', padding: '2px 10px', borderBottom: '1px solid var(--a3-filete)' }}>{h}</th>)}</tr></thead>
+                    <tbody>{AZAR.map((r, i) => (
+                        <tr key={r.delta}>
+                            <td style={{ textAlign: 'right', padding: '1px 10px' }}>{r.delta}</td>
+                            <td style={{ textAlign: 'right', padding: '1px 10px' }}>{fmtDz(r.delta)}</td>
+                            <td style={{ textAlign: 'right', padding: '1px 10px' }}>{(r.fd - r.adjunto > 0 ? '+' : '−') + fmtE(Math.abs(r.fd - r.adjunto))}</td>
+                            <td style={{ textAlign: 'right', padding: '1px 10px' }}>{AN && i < AN.pend.length ? AN.pend[i].toFixed(2) : ''}</td>
+                        </tr>))}</tbody>
+                </table>
+                <ul>
+                    <li><b>δ ≥ 0.1 (z_p se mueve ≥ 1.4 m): la diferencia se estanca.</b> <InlineMath math="D_{0.3}" /> y <InlineMath math="D_{0.1}" /> difieren en
+                        1·10⁻⁷ (10⁻⁵ relativo): si <InlineMath math="\hat J" /> fuera suave a esa escala, el error de truncamiento con δ = 0.3 sería 9 veces el de 0.1. El
+                        cociente compara puntos separados por varias celdas del eje y mide la pendiente promedio de <InlineMath math="\hat J" />, que no
+                        ve la ondulación de malla de <InlineMath math="\hat J(z_p)" /> (el pozo pasa de un nodo a otro; con la carga en P2 es 11 veces menor
+                        que con P1, pero sigue ahí); el adjunto da la pendiente local, que sí la incluye. La diferencia, 1.2·10⁻⁵ (10⁻³ relativo), cabe en la
+                        amplitud de esa ondulación: la pendiente de <InlineMath math="J_m" /> en <InlineMath math="z_p" /> oscila ±1.3·10⁻⁵ por metro (barrido
+                        del 27-nov), que por 13.6 m de la dirección da hasta ±1.8·10⁻⁴.</li>
+                    <li><b>10⁻² ≤ δ ≤ 3·10⁻² (14 a 41 cm): transición.</b> <InlineMath math="D_\delta-A" /> pasa de negativo a positivo entre 10⁻² y 3·10⁻³, así
+                        que su valor absoluto cae de golpe cerca del cruce y las pendientes entre puntos vecinos (0.35, 2.0, 0.18) no miden nada.</li>
+                    <li><b>δ ≤ 3·10⁻³ (≤ 4 cm): el régimen asintótico.</b> Todo el movimiento queda dentro de una celda, donde <InlineMath math="\hat J" /> es
+                        suave; <InlineMath math="e\approx0.1\,\delta^2" /> (es decir, <InlineMath math="|\hat J'''(u^0;d)|/6\approx0.1" />) con pendientes 1.8,
+                        2.0 y 2.1. Es el único tramo en que la prueba dice algo del adjunto, y lo dice bien.</li>
+                </ul>
+                <p>
+                    Comprobación: en la dirección «solo <InlineMath math="z_p" />» (sin escalar los caudales, <InlineMath math="|\Delta z_p|=100\,\delta" /> m) los δ del
+                    27-nov (10⁻³ a 10⁻²: de 10 cm a 1 m) caen en la transición, y su error relativo (7.8·10⁻⁵, 9.0·10⁻⁴ y 2.0·10⁻³) no sigue δ² en todo el tramo.{' '}
+                    {REAL.some(r => r.direccion === 'zp' && r.delta < 0.0005)
+                        ? (() => {
+                            const zp = REAL.filter(r => r.direccion === 'zp').sort((x, y) => y.delta - x.delta);
+                            const [a, b] = zp.slice(-2), pend = Math.log10(a.err / b.err) / Math.log10(a.delta / b.delta);
+                            return <>Con δ más pequeños (30-nov): {zp.map(r => `δ = ${r.delta} (${(100 * r.delta * 100).toPrecision(2)} cm): ${fmtE(r.err)}`).join('; ')}.
+                                De {(100 * a.delta * 100).toPrecision(2)} cm a {(100 * b.delta * 100).toPrecision(2)} cm la pendiente es {pend.toFixed(2)}: el régimen δ²
+                                aparece también en esta dirección cuando el pozo se mueve unos milímetros. Dentro de una celda <InlineMath math="\hat J" /> es suave,
+                                pero su curvatura cambia en centímetros, así que el δ² exige pasos de esa escala.</>;
+                        })()
+                        : <>Pendiente: la misma dirección con δ = 10⁻⁴ y 3·10⁻⁵ (1 cm y 3 mm), que debe dar pendiente 2 si esta explicación es la correcta.</>}
+                </p>
+                <h4>Cómo contarlo en la defensa</h4>
+                <p>
+                    Tres frases. (1) «El adjunto da un número, la derivada en una dirección al azar; las diferencias finitas dan el mismo número con un
+                    error de truncamiento que debe caer como δ².» (2) «Cae como δ² mientras la perturbación es pequeña frente a la malla: con δ ≤ 3·10⁻³ la
+                    pendiente es 2 y el desacuerdo llega a 10⁻⁷.» (3) «Con perturbaciones de más de una celda, el cociente mide la pendiente promedio de un{' '}
+                    <InlineMath math="\hat J" /> discreto que ondula a escala de la malla; no es un error del adjunto.» Es la prueba de Taylor de la
+                    literatura en su versión centrada: la versión de un lado, <InlineMath math="|\hat J(u+\delta d)-\hat J(u)-\delta\nabla\hat J\cdot d|" />,
+                    cae con pendiente 2 si el gradiente es correcto y con pendiente 1 si no lo es.
                 </p>
                 <h4>7. Limitaciones de esta verificación</h4>
                 <ul>

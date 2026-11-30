@@ -63,7 +63,9 @@ const FASES = [
       d: <>{M('u=(Q_1,\\dots,Q_{72},z_p)\\in\\mathbb R^{73}')}. Las cotas son {M('0\\le Q_n\\le\\overline Q_n')} (disponibilidad de la bomba) y{' '}
           {M('z_{\\min}\\le z_p\\le z_{\\max}')}; el tanque, {M('0\\le S_n(u)\\le S_{\\max}')} en cada paso; el ciclo, lo bombeado en cada ventana de{' '}
           {M('N_w=3')} pasos. En el esquema 2D de esta lámina y la siguiente, la caja {M('0\\le u_1,u_2\\le1')} y dos restricciones acopladas{' '}
-          {M('u_1+u_2\\le1.25')} y {M('-0.6u_1+u_2\\le0.62')}, que mezclan las dos variables como el tanque mezcla los caudales.</> },
+          {M('u_1+u_2\\le1.25')} y {M('-0.6u_1+u_2\\le0.62')}, que mezclan las dos variables como el tanque mezcla los caudales. Cada familia,
+          con su fórmula, su cuenta, los valores de la configuración y cuáles están activas en el óptimo de R1: lámina «Estudio · Las 360
+          desigualdades», al final.</> },
     { n: 'Un paso sale', dur: 2.0, eq: () => eqRecorte,
       p: <>Un paso de gradiente, {M('\\tilde u=u_k-\\rho\\nabla\\hat J(u_k)')}, sale del conjunto. Recortar cada variable a sus cotas no lo devuelve:
           sigue fuera del lado oblicuo, porque {M('S_n')} depende de todos los caudales anteriores.</>,
