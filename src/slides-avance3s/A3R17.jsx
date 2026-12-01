@@ -16,6 +16,7 @@ import { VALIDACION } from './validacionBloque.js';
 // extrae contaminante y el pozo debería quedar en −200 m; J_m (tesis, eq:Jm) es ∫∫ g_ε C² sin Q, así que no se anula con Q = 0.
 // DETENIDOS rotula esas dos con su último estado (reanudable exacto con --restaurar) y se dice si ese estado ya cumple el criterio.
 // 30-nov, 23:25: reanudadas exactamente (--etiqueta=sigue) a pedido del usuario: DETENIDOS vacío, vuelven a «en curso».
+// Decisión del usuario (30-nov): se mantiene J_m tal como está (concentración en el pozo, sin Q).
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)';
 const CONS = BLOQUE.consistencia || {};
 const R1 = BLOQUE.historia, R2 = CONS.reanudacion ? CONS.reanudacion.historia : [], R3 = CONS.zp200 ? CONS.zp200.historia : [];
@@ -208,9 +209,11 @@ export default function A3R17({ theme = 'dark' }) {
                     <InlineMath math="\hat J" /> = 0.173, así que <InlineMath math="J_m\approx0.028" />; en −200 m <InlineMath math="J_{\rm inst}" /> bajaría a
                     0.067, y −396 m solo gana si <InlineMath math="J_m(-200)" /> pasa de ≈ 0.106. Con demanda (<InlineMath math="Q>0" /> siempre)
                     <InlineMath math="J_m" /> funciona como indicador de la calidad del agua que se extrae; en el límite <InlineMath math="Q=0" /> se ve que no
-                    es contaminante extraído. Decisión pendiente: mantener <InlineMath math="J_m" /> y llamarlo «concentración en el pozo», o ponderarlo
-                    por la extracción (p. ej. <InlineMath math="\int_0^T Q(t)\int_\Omega g_\varepsilon C^2\,d\Omega\,dt" />), que es otro modelo:
-                    nuevo adjunto, nueva verificación del gradiente y la serie 34 completa de nuevo.
+                    es contaminante extraído. <b>Decisión (30-nov): se mantiene <InlineMath math="J_m" /> tal como está.</b> Ponderarlo por la extracción
+                    (p. ej. <InlineMath math="\int_0^T Q(t)\int_\Omega g_\varepsilon C^2\,d\Omega\,dt" />) sería otro modelo: nuevo adjunto, nueva
+                    verificación del gradiente y la serie 34 completa de nuevo. Con este <InlineMath math="J_m" />, el <InlineMath math="z_p" /> del caso sin
+                    demanda no tiene un valor cerrado: lo fija el equilibrio entre <InlineMath math="J_m" /> y <InlineMath math="J_{\rm inst}" />, y el caso
+                    se juzga solo por <InlineMath math="Q\to0" />.
                 </p>
             </Notas>
         </SlideLayout>
