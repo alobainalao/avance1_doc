@@ -17,6 +17,7 @@ import { VALIDACION } from './validacionBloque.js';
 // DETENIDOS rotula esas dos con su último estado (reanudable exacto con --restaurar) y se dice si ese estado ya cumple el criterio.
 // 30-nov, 23:25: reanudadas exactamente (--etiqueta=sigue) a pedido del usuario: DETENIDOS vacío, vuelven a «en curso».
 // Decisión del usuario (30-nov): se mantiene J_m tal como está (concentración en el pozo, sin Q).
+// 1-dic, 3:39: sin demanda terminó (25 iteraciones de la continuación, acumulada 72, χ < 1e-4); sin contaminación sigue.
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)';
 const CONS = BLOQUE.consistencia || {};
 const R1 = BLOQUE.historia, R2 = CONS.reanudacion ? CONS.reanudacion.historia : [], R3 = CONS.zp200 ? CONS.zp200.historia : [];
@@ -195,9 +196,11 @@ export default function A3R17({ theme = 'dark' }) {
                 <p>
                     <b>Estado.</b> Sin costos terminó con <InlineMath math="\chi<10^{-4}" />. Sin demanda y sin contaminación se detuvieron el 30-nov a las
                     15:35, en las iteraciones 48 y 47 (<InlineMath math="\chi\approx10^{-3}" />), y a las 23:25 se reanudaron exactamente desde esos estados
-                    guardados: siguen en curso. En la iteración 47 sin contaminación ya cumplía el criterio (<InlineMath math="z_p" /> a 0.004 m de −200 m,{' '}
-                    <InlineMath math="\hat J" /> a 5·10⁻⁴ relativo del esperado); sin demanda llevaba el caudal máximo de 9.4·10⁻³ (iteración 28) a
-                    1.2·10⁻³ (iteración 48), todavía por encima de 10⁻³.
+                    guardados (el primer iterado de cada continuación repite el guardado: diferencia 0 en los controles, el mismo <InlineMath math="\hat J" />).
+                    Sin demanda terminó el 1-dic a las 3:39 en la iteración acumulada 72 (<InlineMath math="\chi=5.4\cdot10^{-5}" />): el caudal máximo bajó
+                    de 9.4·10⁻³ (iteración 28) y 1.2·10⁻³ (iteración 48) a 1.5·10⁻⁴ m²/s, y el tanque queda entre 500 y 501.2 m³. Sin contaminación sigue en
+                    curso; en la iteración 47 ya cumplía el criterio (<InlineMath math="z_p" /> a 0.004 m de −200 m, <InlineMath math="\hat J" /> a 5·10⁻⁴
+                    relativo del esperado).
                 </p>
                 <h4>Lo que destapó el caso sin demanda</h4>
                 <p>
@@ -205,9 +208,9 @@ export default function A3R17({ theme = 'dark' }) {
                     de instalación y el pozo suba a −200 m. El optimizador lo deja en ≈ −396 m. No es un fallo del optimizador: en la tesis (cap. III,
                     ec. <code>eq:Jm</code>) y en el código, <InlineMath math="J_m=\int_0^T\!\int_\Omega g_\varepsilon(\mathbf x;z_p)\,C^2\,d\Omega\,dt" />{' '}
                     mide la concentración en el entorno del pozo y no contiene <InlineMath math="Q" />. Con <InlineMath math="Q=0" /> no se anula: sigue
-                    alejando el pozo de la pluma, que va por la capa superior. En las cuentas, en −395.8 m <InlineMath math="J_{\rm inst}" /> = 0.145 y{' '}
+                    alejando el pozo de la pluma, que va por la capa superior. En las cuentas, en −395.7 m <InlineMath math="J_{\rm inst}" /> = 0.144 y{' '}
                     <InlineMath math="\hat J" /> = 0.173, así que <InlineMath math="J_m\approx0.028" />; en −200 m <InlineMath math="J_{\rm inst}" /> bajaría a
-                    0.067, y −396 m solo gana si <InlineMath math="J_m(-200)" /> pasa de ≈ 0.106. Con demanda (<InlineMath math="Q>0" /> siempre)
+                    0.067, y −396 m solo gana si <InlineMath math="J_m(-200)" /> pasa de ≈ 0.105. Con demanda (<InlineMath math="Q>0" /> siempre)
                     <InlineMath math="J_m" /> funciona como indicador de la calidad del agua que se extrae; en el límite <InlineMath math="Q=0" /> se ve que no
                     es contaminante extraído. <b>Decisión (30-nov): se mantiene <InlineMath math="J_m" /> tal como está.</b> Ponderarlo por la extracción
                     (p. ej. <InlineMath math="\int_0^T Q(t)\int_\Omega g_\varepsilon C^2\,d\Omega\,dt" />) sería otro modelo: nuevo adjunto, nueva
