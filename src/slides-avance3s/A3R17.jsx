@@ -15,6 +15,7 @@ import { VALIDACION } from './validacionBloque.js';
 // 30-nov, 15:35: el usuario mandó parar sin demanda (it. 48) y sin contaminación (it. 47) tras objetar que sin demanda no se
 // extrae contaminante y el pozo debería quedar en −200 m; J_m (tesis, eq:Jm) es ∫∫ g_ε C² sin Q, así que no se anula con Q = 0.
 // DETENIDOS rotula esas dos con su último estado (reanudable exacto con --restaurar) y se dice si ese estado ya cumple el criterio.
+// 30-nov, 23:25: reanudadas exactamente (--etiqueta=sigue) a pedido del usuario: DETENIDOS vacío, vuelven a «en curso».
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)';
 const CONS = BLOQUE.consistencia || {};
 const R1 = BLOQUE.historia, R2 = CONS.reanudacion ? CONS.reanudacion.historia : [], R3 = CONS.zp200 ? CONS.zp200.historia : [];
@@ -70,7 +71,7 @@ const Titulo = ({ n, children, sub }) => (
 const nota = { margin: '0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)', lineHeight: 1.3 };
 
 // Casos de referencia: qué cambia, qué se espera (sin EDP) y qué da el optimizador
-const DETENIDOS = new Set(['sin_demanda', 'sin_nitrato']);
+const DETENIDOS = new Set([]);
 const CASOS = [
     { k: 'sin_demanda', t: 'Sin demanda', cambia: <InlineMath math="d_n=0" />,
       espera: <>no bombear: <InlineMath math="Q_n=0" />; tanque quieto en <InlineMath math="S_0" /> = 500 m³. <InlineMath math="z_p" /> no va a −200 m:{' '}
@@ -192,10 +193,10 @@ export default function A3R17({ theme = 'dark' }) {
                 </p>
                 <p>
                     <b>Estado.</b> Sin costos terminó con <InlineMath math="\chi<10^{-4}" />. Sin demanda y sin contaminación se detuvieron el 30-nov a las
-                    15:35, en las iteraciones 48 y 47, con <InlineMath math="\chi\approx10^{-3}" />; sus estados completos quedaron guardados y se pueden
-                    reanudar exactamente. Sin contaminación ya cumple el criterio en ese estado (<InlineMath math="z_p" /> a 0.004 m de −200 m,{' '}
-                    <InlineMath math="\hat J" /> a 5·10⁻⁴ relativo del esperado): se rotula «coincide (parcial)». Sin demanda llevaba el caudal máximo de
-                    9.4·10⁻³ (iteración 28) a 1.2·10⁻³, todavía por encima de 10⁻³: se rotula «detenida».
+                    15:35, en las iteraciones 48 y 47 (<InlineMath math="\chi\approx10^{-3}" />), y a las 23:25 se reanudaron exactamente desde esos estados
+                    guardados: siguen en curso. En la iteración 47 sin contaminación ya cumplía el criterio (<InlineMath math="z_p" /> a 0.004 m de −200 m,{' '}
+                    <InlineMath math="\hat J" /> a 5·10⁻⁴ relativo del esperado); sin demanda llevaba el caudal máximo de 9.4·10⁻³ (iteración 28) a
+                    1.2·10⁻³ (iteración 48), todavía por encima de 10⁻³.
                 </p>
                 <h4>Lo que destapó el caso sin demanda</h4>
                 <p>
