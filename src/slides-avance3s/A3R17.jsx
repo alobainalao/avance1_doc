@@ -12,6 +12,9 @@ import { VALIDACION } from './validacionBloque.js';
 // reanudada desde su iteración 25 (R2, estado completo de trust-constr restaurado); (3) casos de referencia con solución conocida
 // sin resolver EDP —sin demanda, sin contaminación, sin costos de extracción ni de mantenimiento— (config/…_prom_h2_<caso>.json,
 // validacionBloque.js de codigo/scripts/exportar_simplificada.py validacion). Lo que no ha terminado se rotula «en curso».
+// 30-nov, 15:35: el usuario mandó parar sin demanda (it. 48) y sin contaminación (it. 47) tras objetar que sin demanda no se
+// extrae contaminante y el pozo debería quedar en −200 m; J_m (tesis, eq:Jm) es ∫∫ g_ε C² sin Q, así que no se anula con Q = 0.
+// DETENIDOS rotula esas dos con su último estado (reanudable exacto con --restaurar) y se dice si ese estado ya cumple el criterio.
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)';
 const CONS = BLOQUE.consistencia || {};
 const R1 = BLOQUE.historia, R2 = CONS.reanudacion ? CONS.reanudacion.historia : [], R3 = CONS.zp200 ? CONS.zp200.historia : [];
@@ -23,7 +26,7 @@ const difMax = CONS.reanudacion && CONS.reanudacion.dif ? Math.max(...CONS.reanu
 
 // z_p frente a la iteración, con varias corridas
 function Trayectorias({ series, z0 = -680, z1 = -340 }) {
-    const W = 600, H = 210, L = 64, R = 14, T = 10, B = 38;
+    const W = 600, H = 194, L = 64, R = 14, T = 10, B = 38;
     const xmax = Math.max(...series.map(s => ult(s.h)[0]));
     const sx = i => L + (W - L - R) * (i - 1) / (xmax - 1);
     const sy = z => T + (H - T - B) * (z1 - z) / (z1 - z0);
@@ -67,9 +70,11 @@ const Titulo = ({ n, children, sub }) => (
 const nota = { margin: '0', fontFamily: 'var(--a3-sans)', fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)', lineHeight: 1.3 };
 
 // Casos de referencia: qué cambia, qué se espera (sin EDP) y qué da el optimizador
+const DETENIDOS = new Set(['sin_demanda', 'sin_nitrato']);
 const CASOS = [
     { k: 'sin_demanda', t: 'Sin demanda', cambia: <InlineMath math="d_n=0" />,
-      espera: <>no bombear: <InlineMath math="Q_n=0" /> en los 72 pasos; tanque quieto en <InlineMath math="S_0" /> = 500 m³</>,
+      espera: <>no bombear: <InlineMath math="Q_n=0" />; tanque quieto en <InlineMath math="S_0" /> = 500 m³. <InlineMath math="z_p" /> no va a −200 m:{' '}
+          <InlineMath math="J_m" /> mide <InlineMath math="C" /> en el pozo aunque <InlineMath math="Q=0" /></>,
       obtiene: c => <>máx <InlineMath math="Q_n" /> = {fmtE(Math.max(...c.Q, 1e-30))} m²/s; <InlineMath math="S" /> de {Math.min(...c.S).toFixed(0)} a{' '}
           {Math.max(...c.S).toFixed(0)} m³; <InlineMath math="z_p" /> = {fz(c.zp)} m</>,
       ok: c => Math.max(...c.Q) < 1e-3 },
@@ -79,8 +84,7 @@ const CASOS = [
       obtiene: c => <><InlineMath math="z_p" /> = {fz(c.zp)} m; <InlineMath math="\hat J" /> = {c.J.toFixed(5)}
           {c.dif_Q !== undefined && <>; máx <InlineMath math="|Q_n-Q_n^{\rm esp}|" /> = {fmtE(Math.max(c.dif_Q, 1e-30))}</>}</>,
       ok: c => c.esperado && Math.abs(c.zp - c.esperado.zp) < 0.5 && Math.abs(c.J - c.esperado.J) / c.esperado.J < 1e-3 },
-    { k: 'sin_costos', t: 'Sin costos de extracción ni mantenimiento', cambia: <><InlineMath math="\hat J=J_m" /> (pesos de <InlineMath math="J_{\rm inst}" /> y{' '}
-          <InlineMath math="J_{\rm op}" /> = 0)</>,
+    { k: 'sin_costos', t: 'Sin costos de extracción ni mantenimiento', cambia: <><InlineMath math="\hat J=J_m" /> (sin <InlineMath math="J_{\rm inst}" />, <InlineMath math="J_{\rm op}" />)</>,
       espera: <>el pozo baja hasta salir de la pluma: <InlineMath math="z_p" /> muy hondo y <InlineMath math="\hat J\approx0" /> (en R1,{' '}
           <InlineMath math="J_m" /> = 0.107)</>,
       obtiene: c => <><InlineMath math="z_p" /> = {fz(c.zp)} m; <InlineMath math="\hat J" /> = {fmtE(Math.max(c.J, 1e-30))}</>,
@@ -100,17 +104,21 @@ function Casos() {
                     const c = VALIDACION[cs.k] || { estado: 'sin datos' };
                     const hay = c.estado === 'final' || c.estado === 'en curso';
                     const fin = c.estado === 'final';
-                    const ok = fin ? cs.ok(c) : null;
-                    const col = ok === true ? VALIDO : ok === false ? PLUMA : 'var(--sl-muted)';
+                    const parado = !fin && hay && DETENIDOS.has(cs.k);
+                    const ok = fin || parado ? cs.ok(c) : null;
+                    const col = ok === true ? VALIDO : ok === false && fin ? PLUMA : 'var(--sl-muted)';
                     return (
                         <tr key={cs.k} style={{ borderTop: '1px solid var(--a3-filete)' }}>
                             <td style={{ ...td, color: 'var(--sl-text)', fontWeight: 600 }}>{cs.t}</td>
                             <td style={{ ...td, color: 'var(--sl-muted)' }}>{cs.cambia}</td>
                             <td style={{ ...td, color: 'var(--sl-muted)' }}>{typeof cs.espera === 'function' ? cs.espera(c) : cs.espera}</td>
-                            <td style={{ ...td, color: 'var(--sl-text)' }}>{hay ? <>{cs.obtiene(c)}{fin ? <> ({c.nit} iteraciones, χ = {fmtE(c.chi)} &lt; 10⁻⁴)</> : <> (iteración {c.nit}, χ = {fmtE(c.chi)})</>}</> : 'pendiente'}</td>
+                            <td style={{ ...td, color: 'var(--sl-text)' }}>{hay ? <>{cs.obtiene(c)}{fin ? <> ({c.nit} iteraciones, χ = {fmtE(c.chi)} &lt; 10⁻⁴)</>
+                                : parado ? <> (detenida en la it. {c.nit}; χ = {fmtE(c.chi)} &gt; 10⁻⁴)</>
+                                : <> (iteración {c.nit}, χ = {fmtE(c.chi)})</>}</> : 'pendiente'}</td>
                             <td style={{ ...td, whiteSpace: 'nowrap' }}>
                                 <span style={{ color: col, border: `1.5px solid ${col}`, borderRadius: 4, padding: '0 8px', fontWeight: 600 }}>
-                                    {ok === true ? 'coincide' : ok === false ? 'no coincide' : hay ? 'en curso' : 'pendiente'}
+                                    {parado ? (ok ? 'coincide (parcial)' : 'detenida')
+                                        : ok === true ? 'coincide' : ok === false ? 'no coincide' : hay ? 'en curso' : 'pendiente'}
                                 </span>
                             </td>
                         </tr>
@@ -181,6 +189,27 @@ export default function A3R17({ theme = 'dark' }) {
                     Las tres arrancan de los caudales iniciales con <InlineMath math="z_p^0=-700" /> m, el de la configuración (R1 arrancó en −600 m): la
                     solución esperada no depende del arranque. Lanzadas el 30-nov a las 5:55, en paralelo; cada iteración es una simulación directa y una
                     adjunta del modelo completo.
+                </p>
+                <p>
+                    <b>Estado.</b> Sin costos terminó con <InlineMath math="\chi<10^{-4}" />. Sin demanda y sin contaminación se detuvieron el 30-nov a las
+                    15:35, en las iteraciones 48 y 47, con <InlineMath math="\chi\approx10^{-3}" />; sus estados completos quedaron guardados y se pueden
+                    reanudar exactamente. Sin contaminación ya cumple el criterio en ese estado (<InlineMath math="z_p" /> a 0.004 m de −200 m,{' '}
+                    <InlineMath math="\hat J" /> a 5·10⁻⁴ relativo del esperado): se rotula «coincide (parcial)». Sin demanda llevaba el caudal máximo de
+                    9.4·10⁻³ (iteración 28) a 1.2·10⁻³, todavía por encima de 10⁻³: se rotula «detenida».
+                </p>
+                <h4>Lo que destapó el caso sin demanda</h4>
+                <p>
+                    Sin demanda, <InlineMath math="Q=0" />: no se extrae agua ni contaminante, así que lo esperable físicamente es que solo cuente el costo
+                    de instalación y el pozo suba a −200 m. El optimizador lo deja en ≈ −396 m. No es un fallo del optimizador: en la tesis (cap. III,
+                    ec. <code>eq:Jm</code>) y en el código, <InlineMath math="J_m=\int_0^T\!\int_\Omega g_\varepsilon(\mathbf x;z_p)\,C^2\,d\Omega\,dt" />{' '}
+                    mide la concentración en el entorno del pozo y no contiene <InlineMath math="Q" />. Con <InlineMath math="Q=0" /> no se anula: sigue
+                    alejando el pozo de la pluma, que va por la capa superior. En las cuentas, en −395.8 m <InlineMath math="J_{\rm inst}" /> = 0.145 y{' '}
+                    <InlineMath math="\hat J" /> = 0.173, así que <InlineMath math="J_m\approx0.028" />; en −200 m <InlineMath math="J_{\rm inst}" /> bajaría a
+                    0.067, y −396 m solo gana si <InlineMath math="J_m(-200)" /> pasa de ≈ 0.106. Con demanda (<InlineMath math="Q>0" /> siempre)
+                    <InlineMath math="J_m" /> funciona como indicador de la calidad del agua que se extrae; en el límite <InlineMath math="Q=0" /> se ve que no
+                    es contaminante extraído. Decisión pendiente: mantener <InlineMath math="J_m" /> y llamarlo «concentración en el pozo», o ponderarlo
+                    por la extracción (p. ej. <InlineMath math="\int_0^T Q(t)\int_\Omega g_\varepsilon C^2\,d\Omega\,dt" />), que es otro modelo:
+                    nuevo adjunto, nueva verificación del gradiente y la serie 34 completa de nuevo.
                 </p>
             </Notas>
         </SlideLayout>
