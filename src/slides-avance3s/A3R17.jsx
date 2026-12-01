@@ -18,6 +18,7 @@ import { VALIDACION } from './validacionBloque.js';
 // 30-nov, 23:25: reanudadas exactamente (--etiqueta=sigue) a pedido del usuario: DETENIDOS vacío, vuelven a «en curso».
 // Decisión del usuario (30-nov): se mantiene J_m tal como está (concentración en el pozo, sin Q).
 // 1-dic, 3:39: sin demanda terminó (25 iteraciones de la continuación, acumulada 72, χ < 1e-4); sin contaminación sigue.
+// 1-dic, 6:49: sin contaminación terminó (46 iteraciones de la continuación, acumulada 92, χ < 1e-4): coincide; los tres casos cerrados.
 const AGUA = 'var(--a3-agua)', PLUMA = 'var(--a3-pluma)', VALIDO = 'var(--a3-valido)';
 const CONS = BLOQUE.consistencia || {};
 const R1 = BLOQUE.historia, R2 = CONS.reanudacion ? CONS.reanudacion.historia : [], R3 = CONS.zp200 ? CONS.zp200.historia : [];
@@ -194,13 +195,14 @@ export default function A3R17({ theme = 'dark' }) {
                     adjunta del modelo completo.
                 </p>
                 <p>
-                    <b>Estado.</b> Sin costos terminó con <InlineMath math="\chi<10^{-4}" />. Sin demanda y sin contaminación se detuvieron el 30-nov a las
+                    <b>Estado.</b> Los tres casos terminaron con <InlineMath math="\chi<10^{-4}" />; sin costos, el 30-nov. Sin demanda y sin contaminación se detuvieron el 30-nov a las
                     15:35, en las iteraciones 48 y 47 (<InlineMath math="\chi\approx10^{-3}" />), y a las 23:25 se reanudaron exactamente desde esos estados
                     guardados (el primer iterado de cada continuación repite el guardado: diferencia 0 en los controles, el mismo <InlineMath math="\hat J" />).
                     Sin demanda terminó el 1-dic a las 3:39 en la iteración acumulada 72 (<InlineMath math="\chi=5.4\cdot10^{-5}" />): el caudal máximo bajó
-                    de 9.4·10⁻³ (iteración 28) y 1.2·10⁻³ (iteración 48) a 1.5·10⁻⁴ m²/s, y el tanque queda entre 500 y 501.2 m³. Sin contaminación sigue en
-                    curso; en la iteración 47 ya cumplía el criterio (<InlineMath math="z_p" /> a 0.004 m de −200 m, <InlineMath math="\hat J" /> a 5·10⁻⁴
-                    relativo del esperado).
+                    de 9.4·10⁻³ (iteración 28) y 1.2·10⁻³ (iteración 48) a 1.5·10⁻⁴ m²/s, y el tanque queda entre 500 y 501.2 m³. Sin contaminación terminó a
+                    las 6:49 en la iteración acumulada 92 (<InlineMath math="\chi=9.0\cdot10^{-5}" />): <InlineMath math="z_p" /> a 1.6·10⁻⁵ m de −200 m,{' '}
+                    <InlineMath math="\hat J" /> a 1.8·10⁻⁶ relativo del esperado y los caudales a 5.3·10⁻⁵ m²/s de los del problema cuadrático (en la
+                    iteración 47 ya cumplía el criterio: 0.004 m y 5·10⁻⁴).
                 </p>
                 <h4>Lo que destapó el caso sin demanda</h4>
                 <p>
