@@ -11,14 +11,15 @@ import { BLOQUE } from './optimoBloque.js';
 // Términos del estado (sin «hecho»): completado = terminado y verificado; realizado = terminado, pendiente de la revisión
 // del documento o de un parámetro provisional; en desarrollo = en marcha, con resultados preliminares; pendiente = sin
 // empezar. Fila 3 según BLOQUE.chi: «Realizado» cuando la corrida principal de la serie 34 cumple χ < 10⁻⁴ (29-nov-2026,
-// iterado 176; S_s = φ sigue provisional), «En desarrollo» mientras no.
+// iterado 176; S_s = φ sigue provisional), «En desarrollo» mientras no. 2-dic: estado al 2-dic (casos de referencia cerrados el
+// 1-dic; verificación del gradiente en el óptimo con 10 direcciones el 2-dic).
 const general = 'Formular, resolver numéricamente y optimizar el bombeo de un pozo (caudal y profundidad) con un modelo de transferencia de masa multitasa (MRMT), discretizado por elementos finitos, resuelto por bloques y con el gradiente adjunto.';
 const generalPub = 'Optimizar caudal y profundidad del pozo con el gradiente adjunto del modelo MRMT por bloques (elementos finitos).';
 
 const CONV = BLOQUE.chi < 1e-4, R3 = BLOQUE.consistencia && BLOQUE.consistencia.zp200;
 const objetivos = [
     { t: 'Implementar modelo MRMT (FEniCS)', e: 'rea', nota: <><InlineMath math="S_s=\phi" /> es provisional; el capítulo está en revisión</> },
-    { t: 'Sistema adjunto y gradiente verificado', e: 'rea', nota: 'configuración real: la diferencia con las diferencias finitas cae como δ² (barrido de δ del 29-nov)' },
+    { t: 'Sistema adjunto y gradiente verificado', e: 'rea', nota: 'en el óptimo, 10 direcciones al azar: la diferencia con las diferencias finitas cae como δ² (pendiente 2.01; 2-dic)' },
     { t: 'Optimización del caudal y la profundidad con bomba y tanque', p: 'Optimización con bomba y tanque', e: CONV ? 'rea' : 'des',
       nota: CONV ? `convergió en el iterado ${BLOQUE.nit} (χ < 10⁻⁴); S_s = φ provisional` : `resultado preliminar en el iterado ${BLOQUE.nit}; la corrida sigue hasta χ < 10⁻⁴` },
     { t: 'Frente de Pareto (barrido del peso γ de la calidad)', p: 'Frente de Pareto (barrido de γ)', e: 'pen' },
@@ -55,9 +56,10 @@ export default function A3R02({ theme = 'dark' }) {
             <p style={{ margin: '16px 0 0', padding: '2px 0 2px 12px', borderLeft: '3px solid var(--a3-pluma)', fontFamily: 'var(--a3-sans)',
                         fontSize: 'var(--a3-fs-nota)', color: 'var(--sl-muted)', lineHeight: 1.35 }}>
                 {CONV ? <>
-                    <span className="a3-completa">Estado al 29 de noviembre de 2026. La optimización del modelo por bloques cumplió el criterio de parada
-                        (<InlineMath math="\chi<10^{-4}" />); faltan el frente de Pareto y llevar los resultados a la tesis y al artículo.</span>
-                    <span className="a3-publica">Estado al 29 de noviembre de 2026; la optimización convergió.</span>
+                    <span className="a3-completa">Estado al 2 de diciembre de 2026. La optimización del modelo por bloques cumplió el criterio de parada
+                        (<InlineMath math="\chi<10^{-4}" />) y los tres casos de referencia coinciden con su solución conocida; faltan el frente de Pareto
+                        y llevar los resultados a la tesis y al artículo.</span>
+                    <span className="a3-publica">Estado al 2 de diciembre de 2026; la optimización convergió y los casos de referencia coinciden.</span>
                 </> : <>
                     <span className="a3-completa">Estado al 28 de noviembre de 2026. La optimización del modelo por bloques sigue hasta cumplir el criterio
                         de parada; sus resultados son preliminares.</span>
@@ -79,10 +81,11 @@ export default function A3R02({ theme = 'dark' }) {
                 <h4>Sistema adjunto y gradiente: realizado</h4>
                 <p>
                     La derivada direccional del adjunto coincide con el cociente centrado de diferencias finitas en la configuración de la
-                    optimización, en tres direcciones: al azar, −∇Ĵ y la profundidad sola (lámina de verificación). En la dirección de{' '}
-                    <InlineMath math="z_p" /> el error baja como <InlineMath math="\delta^2" />. En la dirección al azar, el barrido de δ de 0.3 a 10⁻⁴
-                    (29-nov) muestra la caída como <InlineMath math="\delta^2" /> para δ ≤ 10⁻³, hasta un desacuerdo relativo de ~10⁻⁷: el «residuo de
-                    ~10⁻⁴» que se veía con δ = 10⁻² y 3·10⁻³ no era un error del adjunto. Sigue «realizado» y no «completado» por la revisión del capítulo.
+                    optimización. En el óptimo de R1, en 10 direcciones al azar (2-dic, 160 simulaciones), la diferencia cae como{' '}
+                    <InlineMath math="\delta^2" /> con pendiente 2.01 (entre 1.99 y 2.03) mientras el pozo se mueve menos de 5 cm; lo que se aparta de
+                    la recta lo explican la ondulación de la malla del eje y el ruido de la simulación (lámina de verificación). Antes, en el control
+                    inicial: al azar (barrido de δ de 0.3 a 10⁻⁴ del 29-nov, pendiente 1.95 hasta ~10⁻⁷ relativo), −∇Ĵ y la profundidad sola. Sigue
+                    «realizado» y no «completado» por la revisión del capítulo.
                 </p>
                 <h4>Optimización: {CONV ? 'realizada' : 'en desarrollo'}</h4>
                 <p>
